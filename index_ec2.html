@@ -190,7 +190,7 @@ tbody tr.click:hover{background:#f8fafc}
 .col-6{width:50%;padding:.375rem}.col-md-2,.col-md-3,.col-md-4,.col-md-6{padding:.375rem;width:100%}
 @media(min-width:768px){.col-md-2{width:16.666%}.col-md-3{width:25%}.col-md-4{width:33.333%}.col-md-6{width:50%}}
 .col-lg-4,.col-lg-8{width:100%;padding:.375rem}
-@media(min-width:992px){.col-lg-4{width:33.333%}.col-lg-8{width:66.666%}}
+@media(min-width:768px){.col-lg-4{width:33.333%}.col-lg-8{width:66.666%}}
 .col-xl{flex:1;min-width:140px;padding:.375rem}
 .d-flex{display:flex}.align-items-center{align-items:center}.align-items-start{align-items:flex-start}
 .justify-content-between{justify-content:space-between}.justify-content-end{justify-content:flex-end}
@@ -456,6 +456,10 @@ function startPagePolling(){
     }catch(e){}
   },3000);
   _pollBadge=setInterval(()=>badge(),5000);
+  // Admin: check deadlines every 5 minutes
+  if(S.me&&S.me.role==="admin"){
+    setInterval(async()=>{try{await api("/api/deadline-check")}catch(e){}},300000);
+  }
 }
 
 let _lastMsgIds=new Set(),_lastSig="",_rerendering=false;
@@ -516,20 +520,71 @@ async function badge(){
   try{const n=(await api("/api/notifications")).unread;[$("#nb"),$("#nb2")].forEach(b=>{if(b){b.textContent=n;b.classList.toggle("d-none",!n)}})}catch(e){}
 }
 
+/* ── Deadline helpers ── */
+const DEADLINE_HOURS={Critical:4,High:24,Medium:72,Low:168};
+function deadlineColor(dl,status){
+  if(!dl||["Resolved","Closed"].includes(status))return null;
+  const diff=(new Date(dl)-Date.now())/1000/60; // minutes remaining
+  if(diff<0)return"overdue";
+  if(diff<120)return"critical"; // <2h
+  if(diff<480)return"warning";  // <8h
+  return"ok";
+}
+function countdownStr(dl){
+  if(!dl)return"";
+  const diff=Math.floor((new Date(dl)-Date.now())/1000);
+  if(diff<0){
+    const abs=Math.abs(diff);
+    const h=Math.floor(abs/3600),m=Math.floor((abs%3600)/60);
+    return h>0?`${h}h ${m}m overdue`:`${m}m overdue`;
+  }
+  const h=Math.floor(diff/3600),m=Math.floor((diff%3600)/60);
+  if(diff>86400){const d=Math.floor(diff/86400);return`${d}d ${h%24}h left`;}
+  return h>0?`${h}h ${m}m left`:`${m}m left`;
+}
+function deadlineBadge(dl,status){
+  const state=deadlineColor(dl,status);
+  if(!state||state==="ok")return`<span style="font-size:.75rem;color:var(--ink3)">${countdownStr(dl)}</span>`;
+  if(state==="overdue")return`<span style="font-size:.75rem;font-weight:600;color:#b91c1c;background:#fee2e2;padding:.1rem .4rem;border-radius:4px"><i class="bi bi-exclamation-triangle-fill"></i> ${countdownStr(dl)}</span>`;
+  if(state==="critical")return`<span style="font-size:.75rem;font-weight:600;color:#c2410c;background:#ffedd5;padding:.1rem .4rem;border-radius:4px"><i class="bi bi-clock-fill"></i> ${countdownStr(dl)}</span>`;
+  return`<span style="font-size:.75rem;font-weight:600;color:#92400e;background:#fef3c7;padding:.1rem .4rem;border-radius:4px"><i class="bi bi-clock"></i> ${countdownStr(dl)}</span>`;
+}
+
+/* ── Countdown live updater ── */
+let _countdownInterval=null;
+function startCountdowns(){
+  if(_countdownInterval)clearInterval(_countdownInterval);
+  _countdownInterval=setInterval(()=>{
+    document.querySelectorAll("[data-deadline]").forEach(el=>{
+      const dl=el.dataset.deadline,status=el.dataset.status||"";
+      el.innerHTML=deadlineBadge(dl,status);
+    });
+  },30000); // refresh every 30s
+}
+
 /* ── Tables ── */
 function table(rows){
   if(!rows.length)return `<div class="card"><div class="empty-state"><i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No tickets here yet.</div></div>`;
-  return `<div class="tbl-wrap"><div style="overflow-x:auto"><table>
-    <thead><tr><th>ID</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Submitted by</th><th>Assigned to</th><th>Created</th></tr></thead>
-    <tbody>`+rows.map(t=>`<tr class="click" onclick="location.hash='#/ticket/${t.id}'">
-      <td><span style="font-family:monospace;font-size:.8rem;color:var(--accent);font-weight:600">${sid(t.id)}</span></td>
-      <td style="font-weight:500;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.subject)}</td>
-      <td style="color:var(--ink2)">${esc(t.category)}</td>
-      <td>${pb(t.priority)}</td><td>${sb(t.status)}</td>
-      <td>${esc(t.created_by_name)}</td>
-      <td><span style="font-weight:${t.assigned_name?600:400};color:${t.assigned_name?"var(--ink)":"var(--ink3)"}">${esc(t.assigned_name||"Unassigned")}</span></td>
-      <td style="color:var(--ink3);font-size:.8rem;white-space:nowrap">${fmtShort(t.created_at)}</td>
-    </tr>`).join("")+`</tbody></table></div></div>`;
+  const isAdmin=S.me&&S.me.role==="admin";
+  const html=`<div class="tbl-wrap"><div style="overflow-x:auto"><table>
+    <thead><tr><th>ID</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Deadline</th><th>Submitted by</th><th>Assigned to</th><th>Created</th>${isAdmin?"<th></th>":""}</tr></thead>
+    <tbody>`+rows.map(t=>{
+      const dlState=deadlineColor(t.deadline,t.status);
+      const rowStyle=dlState==="overdue"?"background:#fff5f5":dlState==="critical"?"background:#fffbf5":"";
+      return `<tr class="click" style="${rowStyle}" onclick="location.hash='#/ticket/${t.id}'">
+        <td><span style="font-family:monospace;font-size:.8rem;color:var(--accent);font-weight:600">${sid(t.id)}</span></td>
+        <td style="font-weight:500;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.subject)}</td>
+        <td style="color:var(--ink2)">${esc(t.category)}</td>
+        <td>${pb(t.priority)}</td><td>${sb(t.status)}</td>
+        <td><span data-deadline="${t.deadline||""}" data-status="${t.status}">${deadlineBadge(t.deadline,t.status)}</span></td>
+        <td>${esc(t.created_by_name)}</td>
+        <td><span style="font-weight:${t.assigned_name?600:400};color:${t.assigned_name?"var(--ink)":"var(--ink3)"}">${esc(t.assigned_name||"Unassigned")}</span></td>
+        <td style="color:var(--ink3);font-size:.8rem;white-space:nowrap">${fmtShort(t.created_at)}</td>
+        ${isAdmin?`<td onclick="event.stopPropagation()"><button class="btn btn-sm btn-outline-danger" onclick="adminDeleteTicket('${t.id}','${esc(t.subject).replace(/'/g,"\\'")}')"><i class="bi bi-trash"></i></button></td>`:""}
+      </tr>`;
+    }).join("")+`</tbody></table></div></div>`;
+  setTimeout(startCountdowns,100);
+  return html;
 }
 const actTable=a=>a.length?`<div class="tbl-wrap"><div style="overflow-x:auto"><table>
   <thead><tr><th>When</th><th>IT Support</th><th>Ticket</th><th>Action</th></tr></thead>
@@ -547,7 +602,7 @@ async function vEmpDash(){
   const [st,ts]=await Promise.all([api("/api/stats"),fetchTickets()]),b=st.by_status;
   $("#view").innerHTML=`<div class="d-flex justify-content-between align-items-start mb-4">
     <div><div class="page-title">My Dashboard</div><div class="page-sub">Track the status of your reported issues</div></div>
-    <a class="btn btn-primary" href="#/new"><i class="bi bi-plus-lg"></i> New Ticket</a></div>`+
+  </div>`+
   cards([["My tickets",st.total],["Open",b.Open||0],["In Progress",b["In Progress"]||0],["Resolved or closed",(b.Resolved||0)+(b.Closed||0)]])+
   `<div class="section-title">My Tickets</div>`+ctl()+table(ts);
 }
@@ -822,8 +877,19 @@ async function vTicket(id){
         ${t.assigned_name?`<i class="bi bi-person-check" style="margin-right:.25rem"></i>${esc(t.assigned_name)}${t.assigned_specialization?` <span style="font-size:.7rem;font-weight:500;color:var(--ink3)">(${esc(t.assigned_specialization)})</span>`:""}` :`<i class="bi bi-person-dash" style="margin-right:.25rem"></i>Unassigned`}
       </div>
     </div>
+    ${t.deadline&&!["Resolved","Closed"].includes(t.status)?`
+    <div class="detail-meta-item">
+      <div class="detail-meta-label"><i class="bi bi-hourglass-split"></i> Deadline</div>
+      <div class="detail-meta-val"><span data-deadline="${t.deadline}" data-status="${t.status}">${deadlineBadge(t.deadline,t.status)}</span><div style="font-size:.7rem;color:var(--ink3);margin-top:.1rem">${fmtShort(t.deadline)}</div></div>
+    </div>`:""}
   </div>
-
+  ${(()=>{
+    const state=deadlineColor(t.deadline,t.status);
+    if(state==="overdue")return`<div style="background:#fee2e2;border:1.5px solid #fca5a5;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem"><i class="bi bi-exclamation-triangle-fill" style="font-size:1.3rem;color:#b91c1c;flex-shrink:0"></i><div><div style="font-weight:700;color:#b91c1c">This ticket is overdue!</div><div style="font-size:.8rem;color:#991b1b;margin-top:.1rem">Deadline was ${fmt(t.deadline)}. Please resolve immediately.</div></div></div>`;
+    if(state==="critical")return`<div style="background:#ffedd5;border:1.5px solid #fdba74;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem"><i class="bi bi-clock-fill" style="font-size:1.3rem;color:#c2410c;flex-shrink:0"></i><div><div style="font-weight:700;color:#c2410c">Deadline approaching — less than 2 hours!</div><div style="font-size:.8rem;color:#9a3412;margin-top:.1rem">Due: ${fmt(t.deadline)}</div></div></div>`;
+    if(state==="warning")return`<div style="background:#fef9c3;border:1.5px solid #fde047;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem"><i class="bi bi-exclamation-circle-fill" style="font-size:1.3rem;color:#a16207;flex-shrink:0"></i><div><div style="font-weight:700;color:#a16207">Deadline within 8 hours</div><div style="font-size:.8rem;color:#854d0e;margin-top:.1rem">Due: ${fmt(t.deadline)}</div></div></div>`;
+    return"";
+  })()}
   <div class="row g-3">
     <div class="col-lg-8">
       <div class="card mb-3"><div class="card-body">
@@ -893,6 +959,7 @@ async function vTicket(id){
           </div>
         </div>`:""}`:""}
         ${!canWork&&!canAssign&&r!=="employee"?'<p style="font-size:.82rem;color:var(--ink3)">View only.</p>':""}
+        ${r==="admin"?`<div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--line)"><button class="btn btn-sm btn-outline-danger w-100" onclick="adminDeleteTicket('${t.id}','${esc(t.subject).replace(/'/g,"\\'")}')"><i class="bi bi-trash"></i> Delete Ticket</button></div>`:""}
       </div></div>
 
       <div class="card"><div class="card-body">
@@ -905,6 +972,7 @@ async function vTicket(id){
           </label>`:""}
       </div></div>
     </div>
+  </div>
   </div>`;
 
   /* scroll chat to bottom */
@@ -939,6 +1007,42 @@ async function reassignTicket(id,assigneeId){
   }catch(e){flash(e.message)}
 }
 async function cancelTicket(id){if(!confirm("Delete this ticket? This cannot be undone."))return;try{await api("/api/tickets/"+id,{method:"DELETE"});location.hash="#/dashboard"}catch(e){flash(e.message)}}
+
+function adminDeleteTicket(id,subject){
+  const ov=document.createElement("div");
+  ov.className="resolve-overlay";
+  ov.innerHTML=`
+    <div class="resolve-box">
+      <div style="width:64px;height:64px;border-radius:50%;background:#fee2e2;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem">
+        <i class="bi bi-trash-fill" style="font-size:2rem;color:#b91c1c"></i>
+      </div>
+      <h2 style="font-size:1.2rem;font-weight:700;color:var(--ink);margin:0 0 .5rem">Delete Ticket?</h2>
+      <p style="color:var(--ink2);font-size:.875rem;margin:0 0 .35rem">You are about to permanently delete:</p>
+      <p style="color:var(--ink);font-weight:600;font-size:.875rem;margin:0 0 1.5rem">"${subject}"</p>
+      <p style="color:#b91c1c;font-size:.8rem;margin:0 0 1.75rem">This cannot be undone. All messages, attachments, and history will be lost.</p>
+      <div style="display:flex;gap:.75rem;justify-content:center">
+        <button class="btn btn-outline" style="min-width:100px" onclick="this.closest('.resolve-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" style="min-width:140px;background:#b91c1c" onclick="doAdminDelete('${id}',this)">
+          <i class="bi bi-trash"></i> Delete permanently
+        </button>
+      </div>
+    </div>`;
+  ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});
+  document.body.appendChild(ov);
+}
+
+async function doAdminDelete(id,btn){
+  btn.disabled=true;
+  btn.innerHTML='<i class="bi bi-hourglass-split"></i> Deleting…';
+  btn.closest(".resolve-overlay").remove();
+  try{
+    await api("/api/tickets/"+id,{method:"DELETE"});
+    toast("Ticket deleted.");
+    const h=location.hash||"";
+    if(h.includes(id))location.hash="#/tickets/all";
+    else await vList(VIEW||"all");
+  }catch(e){flash(e.message)}
+}
 async function changeCategory(id){const sel=document.getElementById("cat-change");if(!sel)return;try{await api("/api/tickets/"+id,{method:"PATCH",body:{category_name:sel.value}});toast("Category updated.");await vTicket(id)}catch(e){flash(e.message)}}
 async function sendMsg(id){
   const mb=$("#mb");
@@ -1096,6 +1200,31 @@ function onRoleChange(uid){
 async function saveAllUsers(){
   const rows=document.querySelectorAll("tr[data-uid]");
   if(!rows.length){toast("No users to save.",false);return;}
+  // Save Changes confirmation modal
+  const ov=document.createElement("div");
+  ov.className="resolve-overlay";
+  ov.innerHTML=`
+    <div class="resolve-box">
+      <div style="width:64px;height:64px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem">
+        <i class="bi bi-floppy-fill" style="font-size:2rem;color:#2563eb"></i>
+      </div>
+      <h2 style="font-size:1.2rem;font-weight:700;color:var(--ink);margin:0 0 .5rem">Save Changes?</h2>
+      <p style="color:var(--ink2);font-size:.875rem;margin:0 0 1.75rem">This will update the roles, specializations, and active status for all users shown. Are you sure?</p>
+      <div style="display:flex;gap:.75rem;justify-content:center">
+        <button class="btn btn-outline" style="min-width:100px" onclick="this.closest('.resolve-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" style="min-width:140px" onclick="doSaveAllUsers(this)">
+          <i class="bi bi-check-lg"></i> Yes, Save Changes
+        </button>
+      </div>
+    </div>`;
+  ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});
+  document.body.appendChild(ov);
+}
+
+async function doSaveAllUsers(btn){
+  btn.disabled=true;btn.innerHTML='<i class="bi bi-hourglass-split"></i> Saving…';
+  btn.closest(".resolve-overlay").remove();
+  const rows=document.querySelectorAll("tr[data-uid]");
   let errors=0;
   for(const row of rows){
     const uid=row.dataset.uid;
@@ -1109,10 +1238,7 @@ async function saveAllUsers(){
     try{await api("/api/users/"+uid,{method:"PATCH",body})}
     catch(e){errors++;toast(e.message,false)}
   }
-  if(!errors){
-    toast("Changes saved successfully ✓");
-    await vUsers();
-  }
+  if(!errors){toast("Changes saved successfully ✓");await vUsers();}
 }
 
 async function mkUser(e){e.preventDefault();const role=$("#ur").value;const spec=role==="it_support"&&$("#us")?$("#us").value:"";try{const r=await api("/api/users",{method:"POST",body:{full_name:$("#un").value,email:$("#ue").value,password:$("#up").value,role,specialization:spec}});await vUsers();flash(r.note||"Account created",true)}catch(x){flash(x.message)}return false}
