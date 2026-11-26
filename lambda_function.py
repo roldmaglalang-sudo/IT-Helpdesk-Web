@@ -125,6 +125,12 @@ INSERT INTO ticket_categories (name) VALUES ('Network') ON CONFLICT (name) DO NO
 DELETE FROM ticket_categories WHERE name NOT IN ('Hardware','Software','Network');
 -- Note: run {"action":"init"} from Lambda console to apply this cleanup to existing DB
 ALTER TABLE users ADD COLUMN IF NOT EXISTS specialization TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ;
+-- Backfill deadlines for existing tickets based on priority
+UPDATE tickets SET deadline = created_at + INTERVAL '4 hours'  WHERE priority='Critical' AND deadline IS NULL;
+UPDATE tickets SET deadline = created_at + INTERVAL '1 day'    WHERE priority='High'     AND deadline IS NULL;
+UPDATE tickets SET deadline = created_at + INTERVAL '3 days'   WHERE priority='Medium'   AND deadline IS NULL;
+UPDATE tickets SET deadline = created_at + INTERVAL '7 days'   WHERE priority='Low'      AND deadline IS NULL;
 """
 RESET = ["notifications", "ticket_activity_logs", "ticket_attachments", "ticket_messages",
          "ticket_assignments", "tickets", "ticket_categories", "users", "roles", "organizations"]
@@ -408,6 +414,10 @@ def r_ticket_new(u, b, qs):
              VALUES (:s,:d,CAST(:c AS uuid),:p,CAST(:u AS uuid)) RETURNING id""",
           s=subject[:200], d=desc[:5000], c=cat_id, p=pr, u=u["id"])
     tid = str(r[0]["id"])
+    # Set deadline based on priority
+    deadline_hours = {"Critical": 4, "High": 24, "Medium": 72, "Low": 168}
+    hours = deadline_hours.get(pr, 72)
+    q(f"UPDATE tickets SET deadline = created_at + INTERVAL '{hours} hours' WHERE id=CAST(:t AS uuid)", t=tid)
     log(tid, u["id"], "created", f"Ticket created with {pr} priority")
 
     # ── Auto-assign to IT support with matching specialization and fewest active tickets ──
@@ -722,22 +732,73 @@ def r_user_delete(u, b, qs, uid):
         raise Err(404, "Not found")
     if uid == u["id"]:
         raise Err(400, "You cannot delete your own account")
-    row = q("SELECT email, cognito_sub FROM users WHERE id=CAST(:i AS uuid)", i=uid)
+    row = q("SELECT email, cognito_sub, role, specialization, full_name FROM users WHERE id=CAST(:i AS uuid)", i=uid)
     if not row:
         raise Err(404, "User not found")
-    # Keep the ticket history intact: only accounts with no tickets, messages, files or actions can be deleted.
-    used = q("""SELECT
-        (SELECT COUNT(*) FROM tickets WHERE created_by=CAST(:i AS uuid) OR assigned_to=CAST(:i AS uuid)) +
-        (SELECT COUNT(*) FROM ticket_messages WHERE sender_id=CAST(:i AS uuid)) +
-        (SELECT COUNT(*) FROM ticket_attachments WHERE uploaded_by=CAST(:i AS uuid)) +
-        (SELECT COUNT(*) FROM ticket_assignments WHERE assigned_to=CAST(:i AS uuid) OR assigned_by=CAST(:i AS uuid)) +
-        (SELECT COUNT(*) FROM ticket_activity_logs WHERE actor_id=CAST(:i AS uuid)) AS n""", i=uid)[0]["n"]
-    if used:
-        raise Err(400, "This user already has tickets or activity, so deleting would break the ticket history. Untick Active to disable the account instead.")
+    user_row = row[0]
+    role = user_row["role"]
+
+    # Check for active (Open/In Progress) tickets
+    active_tickets = q("""
+        SELECT id, subject, status, assigned_to, category_id FROM tickets
+        WHERE status IN ('Open','In Progress')
+        AND (created_by=CAST(:i AS uuid) OR assigned_to=CAST(:i AS uuid))
+    """, i=uid)
+
+    if active_tickets:
+        if role == "employee":
+            # Block: employee has open tickets that need resolution first
+            raise Err(400, f"This employee has {len(active_tickets)} active ticket(s) still open or in progress. Please resolve or close them before deleting this account.")
+
+        elif role == "it_support":
+            # Auto-reassign their assigned tickets to another specialist
+            spec = user_row.get("specialization") or ""
+            assigned = [t for t in active_tickets if t["assigned_to"] is not None and str(t["assigned_to"]) == uid]
+            if assigned:
+                # Find next available specialist (same specialization, fewest active tickets, excluding this user)
+                candidates = q("""
+                    SELECT u.id, u.full_name, COUNT(t.id) AS active_count
+                    FROM users u
+                    LEFT JOIN tickets t ON t.assigned_to=u.id AND t.status NOT IN ('Resolved','Closed')
+                    WHERE u.role='it_support' AND u.is_active AND u.id != CAST(:me AS uuid)
+                      AND u.specialization=:sp
+                    GROUP BY u.id, u.full_name
+                    ORDER BY active_count ASC, u.full_name ASC
+                    LIMIT 1
+                """, me=uid, sp=spec)
+                if not candidates:
+                    raise Err(400, f"Cannot delete: {user_row['full_name']} has {len(assigned)} active ticket(s) assigned and no other {spec} specialist is available to take over. Reassign or resolve the tickets first.")
+                new_assignee = candidates[0]
+                new_aid = str(new_assignee["id"])
+                for t in assigned:
+                    tid = str(t["id"])
+                    q("UPDATE tickets SET assigned_to=CAST(:a AS uuid), updated_at=now() WHERE id=CAST(:t AS uuid)", a=new_aid, t=tid)
+                    q("""INSERT INTO ticket_assignments (ticket_id,assigned_to,assigned_by)
+                         VALUES (CAST(:t AS uuid),CAST(:a AS uuid),CAST(:u AS uuid))""", t=tid, a=new_aid, u=u["id"])
+                    q("""INSERT INTO ticket_activity_logs (ticket_id,actor_id,action,details)
+                         VALUES (CAST(:t AS uuid),CAST(:u AS uuid),'reassigned',:d)""",
+                      t=tid, u=u["id"], d=f"Auto-reassigned to {new_assignee['full_name']} due to account deletion of {user_row['full_name']}")
+                    q("""INSERT INTO notifications (user_id,ticket_id,message)
+                         VALUES (CAST(:a AS uuid),CAST(:t AS uuid),CAST(:m AS TEXT))""",
+                      a=new_aid, t=tid, m=f"Ticket reassigned to you after {user_row['full_name']}'s account was deleted")
+
+    # Cascade delete: nullify assigned_to on resolved/closed tickets (preserve history)
+    q("UPDATE tickets SET assigned_to=NULL WHERE assigned_to=CAST(:i AS uuid) AND status IN ('Resolved','Closed')", i=uid)
+    # Delete tickets created by this user
+    their_tickets = q("SELECT id FROM tickets WHERE created_by=CAST(:i AS uuid)", i=uid)
+    for t in their_tickets:
+        tid = str(t["id"])
+        for tbl in ("notifications","ticket_activity_logs","ticket_messages","ticket_attachments","ticket_assignments"):
+            q(f"DELETE FROM {tbl} WHERE ticket_id=CAST(:t AS uuid)", t=tid)
+        q("DELETE FROM tickets WHERE id=CAST(:t AS uuid)", t=tid)
+    q("DELETE FROM ticket_messages WHERE sender_id=CAST(:i AS uuid)", i=uid)
+    q("DELETE FROM ticket_attachments WHERE uploaded_by=CAST(:i AS uuid)", i=uid)
+    q("DELETE FROM ticket_activity_logs WHERE actor_id=CAST(:i AS uuid)", i=uid)
+    q("DELETE FROM ticket_assignments WHERE assigned_to=CAST(:i AS uuid) OR assigned_by=CAST(:i AS uuid)", i=uid)
     q("DELETE FROM notifications WHERE user_id=CAST(:i AS uuid)", i=uid)
     q("DELETE FROM users WHERE id=CAST(:i AS uuid)", i=uid)
-    if POOL:  # also remove the login so the person cannot sign in again
-        for name in (row[0]["email"], row[0]["cognito_sub"]):
+    if POOL:
+        for name in (user_row["email"], user_row["cognito_sub"]):
             try:
                 cognito.admin_delete_user(UserPoolId=POOL, Username=name)
                 break
@@ -773,6 +834,40 @@ def r_activity(u, b, qs):
                 WHERE s.role='it_support' ORDER BY l.created_at DESC LIMIT 100""")
 
 
+def r_deadline_check(u, b, qs):
+    """Check for tickets approaching or past deadline and notify admins.
+    Call this via GET /api/deadline-check (admin only, or run on a schedule).
+    Returns list of tickets that are overdue or due within 2 hours."""
+    need(u, "admin")
+    # Tickets not yet resolved/closed with a deadline set
+    tickets = q("""
+        SELECT t.id, t.subject, t.priority, t.deadline, t.status,
+               au.full_name AS assigned_name, cu.full_name AS created_by_name
+        FROM tickets t
+        JOIN users cu ON cu.id=t.created_by
+        LEFT JOIN users au ON au.id=t.assigned_to
+        WHERE t.status NOT IN ('Resolved','Closed')
+          AND t.deadline IS NOT NULL
+          AND t.deadline <= now() + INTERVAL '2 hours'
+        ORDER BY t.deadline ASC
+        LIMIT 50
+    """)
+    # Notify admins for each overdue/approaching ticket (deduplicate: only once per ticket per day)
+    for t in tickets:
+        tid = str(t["id"])
+        is_overdue = t["deadline"] and str(t["deadline"]) < str(q("SELECT now() AS n")[0]["n"])
+        label = "OVERDUE" if is_overdue else "approaching deadline"
+        existing = q("""SELECT id FROM notifications WHERE ticket_id=CAST(:t AS uuid)
+                        AND message LIKE :m AND created_at > now() - INTERVAL '12 hours'
+                        LIMIT 1""", t=tid, m=f"%{label}%{sid(tid)}%")
+        if not existing:
+            q("""INSERT INTO notifications (user_id,ticket_id,message)
+                 SELECT id, CAST(:t AS uuid), CAST(:m AS TEXT) FROM users
+                 WHERE role='admin' AND is_active""",
+              t=tid, m=f"⚠ {sid(tid)} is {label}: {t['subject'][:60]} ({t['priority']} priority)")
+    return {"checked": len(tickets), "tickets": tickets}
+
+
 ROUTES = [
     ("GET", r"/api/me", r_me), ("GET", r"/api/stats", r_stats),
     ("GET", r"/api/categories", r_categories), ("POST", r"/api/categories", r_cat_add),
@@ -786,6 +881,7 @@ ROUTES = [
     ("GET", r"/api/notifications", r_notifs), ("POST", r"/api/notifications/read", r_notifs_read),
     ("GET", r"/api/activity", r_activity), ("GET", r"/api/staff", r_staff),
     ("GET", r"/api/staff-by-category", r_staff_by_category),
+    ("GET", r"/api/deadline-check", r_deadline_check),
     ("GET", r"/api/users", r_users), ("POST", r"/api/users", r_user_create),
     ("PATCH", r"/api/users/([\w-]+)", r_user_patch), ("DELETE", r"/api/users/([\w-]+)", r_user_delete),
 ]
