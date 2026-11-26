@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Helpdesk</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root{
+  --accent:#2563eb;--accent-h:#1d4ed8;--accent-soft:#eff6ff;
+  --side-bg:#0f172a;--side-w:230px;
+  --paper:#f8fafc;--surface:#fff;--line:#e2e8f0;
+  --ink:#0f172a;--ink2:#475569;--ink3:#94a3b8;
+  --radius:10px;--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.07),0 2px 4px -2px rgba(0,0,0,.07);
+}
+body.role-employee  {--accent:#0891b2;--accent-h:#0e7490}
+body.role-it_support{--accent:#2563eb;--accent-h:#1d4ed8}
+body.role-admin     {--accent:#7c3aed;--accent-h:#6d28d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:.9375rem;line-height:1.5}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* Layout */
+.app-wrap{display:flex;min-height:100vh}
+.side{width:var(--side-w);flex-shrink:0;background:var(--side-bg);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;overflow-y:auto;z-index:100}
+.main-col{margin-left:var(--side-w);flex:1;display:flex;flex-direction:column;min-height:100vh}
+.topbar{background:var(--surface);border-bottom:1px solid var(--line);padding:.75rem 1.5rem;display:flex;align-items:center;justify-content:flex-end;gap:1rem;position:sticky;top:0;z-index:50}
+.content-area{padding:1.75rem;flex:1}
+
+/* Sidebar */
+.brand{padding:1.25rem 1.25rem .75rem;display:flex;align-items:center;gap:.6rem}
+.brand-icon{width:34px;height:34px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem}
+.brand-text{color:#fff;font-weight:700;font-size:1rem;line-height:1.1}
+.brand-sub{color:#94a3b8;font-size:.7rem}
+.nav-section{padding:.25rem .75rem;margin-top:.25rem}
+.nav-link{display:flex;align-items:center;gap:.65rem;color:#94a3b8;padding:.55rem .75rem;border-radius:7px;font-size:.875rem;transition:background .15s,color .15s;cursor:pointer;text-decoration:none}
+.nav-link i{font-size:1rem;width:1.1rem;text-align:center}
+.nav-link:hover{background:rgba(255,255,255,.07);color:#e2e8f0;text-decoration:none}
+.nav-link.on{background:var(--accent);color:#fff}
+.nav-link.on:hover{background:var(--accent-h)}
+.nav-badge{margin-left:auto;background:#ef4444;color:#fff;border-radius:99px;font-size:.68rem;padding:.05rem .4rem;min-width:1.2rem;text-align:center}
+.side-footer{margin-top:auto;padding:1rem;border-top:1px solid rgba(255,255,255,.07)}
+.user-row{display:flex;align-items:center;gap:.6rem}
+.user-avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;flex-shrink:0}
+.user-info{flex:1;min-width:0}
+.user-name{color:#e2e8f0;font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-role{color:#64748b;font-size:.7rem}
+.signout-btn{color:#64748b;font-size:.75rem;cursor:pointer;background:none;border:none;padding:0;text-align:left;margin-top:.35rem;display:block;transition:color .15s}
+.signout-btn:hover{color:#94a3b8}
+
+/* Topbar */
+.tb-icon-btn{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--ink2);cursor:pointer;position:relative;transition:background .15s;text-decoration:none}
+.tb-icon-btn:hover{background:var(--paper);text-decoration:none}
+.tb-badge{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ef4444;color:#fff;font-size:.6rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card-body{padding:1.25rem}
+.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.1rem 1.25rem;display:flex;align-items:center;gap:1rem;box-shadow:var(--shadow)}
+.stat-icon{width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.stat-num{font-size:1.6rem;font-weight:700;line-height:1;color:var(--ink)}
+.stat-lbl{font-size:.78rem;color:var(--ink2);margin-top:.15rem}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;padding:.2rem .55rem;border-radius:99px;font-size:.72rem;font-weight:600;letter-spacing:.01em}
+.b-Low    {background:#f1f5f9;color:#475569}
+.b-Medium {background:#dbeafe;color:#1d4ed8}
+.b-High   {background:#fef3c7;color:#92400e}
+.b-Critical{background:#fee2e2;color:#b91c1c}
+.s-Open      {background:#dbeafe;color:#1e40af}
+.s-In-Progress{background:#ede9fe;color:#5b21b6}
+.s-Resolved  {background:#dcfce7;color:#15803d}
+.s-Closed    {background:#f1f5f9;color:#475569}
+
+/* Buttons */
+.btn{border-radius:7px;font-size:.875rem;font-weight:500;padding:.45rem 1rem;border:none;cursor:pointer;transition:filter .15s,background .15s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent-h);color:#fff}
+.btn-sm{padding:.3rem .7rem;font-size:.8rem}
+.btn-outline{background:transparent;border:1px solid var(--line);color:var(--ink2)}.btn-outline:hover{background:var(--paper)}
+.btn-outline-danger{background:transparent;border:1px solid #fca5a5;color:#dc2626}.btn-outline-danger:hover{background:#fee2e2}
+.btn-outline-success{background:transparent;border:1px solid #86efac;color:#16a34a}.btn-outline-success:hover{background:#dcfce7}
+.btn-ghost{background:transparent;border:none;color:var(--ink2);padding:.3rem .6rem}.btn-ghost:hover{background:var(--paper)}
+.btn-main{background:var(--accent);color:#fff;border:none}.btn-main:hover{background:var(--accent-h);color:#fff}
+.w-100{width:100%}
+
+/* Forms */
+.form-control,.form-select{border:1px solid var(--line);border-radius:7px;padding:.45rem .75rem;font-size:.875rem;color:var(--ink);background:var(--surface);width:100%;transition:border-color .15s,box-shadow .15s}
+.form-control:focus,.form-select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.form-label{font-size:.825rem;font-weight:500;color:var(--ink2);margin-bottom:.35rem;display:block}
+.form-text{font-size:.77rem;color:var(--ink3);margin-top:.25rem}
+textarea.form-control{resize:vertical}
+.input-group{display:flex;gap:.5rem}
+.input-group .form-control{flex:1}
+/* Password wrapper */
+.pw-wrap{position:relative}
+.pw-wrap .form-control{padding-right:2.4rem}
+.pw-toggle{position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--ink3);font-size:1rem;padding:.2rem;line-height:1;transition:color .15s}
+.pw-toggle:hover{color:var(--accent)}
+
+/* Tables */
+.tbl-wrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse}
+thead th{background:#f8fafc;color:var(--ink2);font-size:.77rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:.65rem 1rem;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:.75rem 1rem;border-bottom:1px solid #f1f5f9;font-size:.875rem;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr.click{cursor:pointer;transition:background .1s}
+tbody tr.click:hover{background:#f8fafc}
+
+/* Messenger-style chat */
+.chat-area{display:flex;flex-direction:column;gap:.75rem;padding:.75rem 0}
+.bubble-row{display:flex;align-items:flex-end;gap:.5rem}
+.bubble-row.mine{flex-direction:row-reverse}
+.bubble-row.internal{justify-content:center}
+.bubble-av{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.65rem;flex-shrink:0}
+.bubble-wrap{display:flex;flex-direction:column;max-width:65%}
+.bubble-row.mine .bubble-wrap{align-items:flex-end}
+.bubble-row.them .bubble-wrap{align-items:flex-start}
+.bubble{padding:.55rem .85rem;border-radius:14px;font-size:.875rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word}
+.bubble.them{background:#f1f5f9;color:var(--ink);border-bottom-left-radius:4px}
+.bubble.mine{background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.bubble.internal-note{background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:10px;font-size:.825rem;padding:.5rem .85rem;text-align:center;max-width:90%}
+.bubble-meta{font-size:.7rem;color:var(--ink3);margin-top:.2rem;display:flex;gap:.35rem;align-items:center}
+.bubble-name{font-weight:600;color:var(--ink2)}
+
+/* Timeline */
+.timeline{list-style:none;padding:0;margin:0;position:relative;padding-left:1.25rem}
+.timeline::before{content:'';position:absolute;left:5px;top:4px;bottom:4px;width:2px;background:var(--line)}
+.timeline li{position:relative;padding-left:.85rem;margin-bottom:.65rem;font-size:.82rem;color:var(--ink2)}
+.timeline li::before{content:'';position:absolute;left:-4px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+
+/* Auth */
+.auth-wrap{min-height:100vh;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:2rem}
+.auth-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-md);padding:2.25rem;width:100%;max-width:420px}
+.auth-logo{width:48px;height:48px;border-radius:12px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.5rem;margin-bottom:1.25rem}
+
+/* Detail meta */
+.detail-meta{display:flex;gap:1rem;flex-wrap:wrap;padding:.85rem 1rem;background:var(--paper);border-radius:8px;border:1px solid var(--line)}
+.detail-meta-item{display:flex;flex-direction:column;gap:.15rem}
+.detail-meta-label{font-size:.7rem;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.detail-meta-val{font-size:.85rem;font-weight:600;color:var(--ink)}
+
+/* Attachments */
+.attach-item{display:flex;align-items:center;gap:.6rem;padding:.5rem .75rem;border:1px solid var(--line);border-radius:7px;margin-bottom:.4rem;background:var(--paper);font-size:.825rem}
+.attach-icon{color:var(--accent);font-size:1rem}
+.attach-thumb{width:48px;height:48px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--line)}
+
+/* Preview modal */
+.preview-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:999;display:flex;align-items:center;justify-content:center;padding:1rem}
+.preview-box{background:#fff;border-radius:12px;overflow:hidden;max-width:90vw;max-height:90vh;display:flex;flex-direction:column}
+.preview-box img{max-width:85vw;max-height:80vh;object-fit:contain;display:block}
+.preview-close{align-self:flex-end;margin:.6rem .6rem .3rem;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--ink2);line-height:1}
+/* Resolve modal */
+.resolve-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:998;display:flex;align-items:center;justify-content:center;padding:1rem}
+.resolve-box{background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);padding:2.25rem;width:100%;max-width:420px;text-align:center;animation:modal-in .2s ease}
+@keyframes modal-in{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+
+/* Notifications */
+.notif-item{padding:.85rem 1.1rem;border-bottom:1px solid var(--line);cursor:pointer;transition:background .1s}
+.notif-item:last-child{border-bottom:none}
+.notif-item:hover{background:var(--paper)}
+.notif-item.unread{background:#eff6ff}
+.notif-item.unread .notif-msg{font-weight:600}
+.notif-msg{font-size:.875rem;color:var(--ink)}
+.notif-time{font-size:.77rem;color:var(--ink3);margin-top:.2rem}
+
+/* Misc */
+.alert{padding:.75rem 1rem;border-radius:8px;font-size:.875rem;margin-bottom:1rem;border:1px solid transparent}
+.alert-success{background:#dcfce7;border-color:#86efac;color:#15803d}
+.alert-danger{background:#fee2e2;border-color:#fca5a5;color:#b91c1c}
+.alert-info{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+.d-none{display:none!important}
+/* Toast */
+.toast-wrap{position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;display:flex;flex-direction:column;gap:.5rem;pointer-events:none}
+.toast{background:#1e293b;color:#fff;padding:.65rem 1.1rem;border-radius:9px;font-size:.85rem;box-shadow:0 4px 12px rgba(0,0,0,.2);display:flex;align-items:center;gap:.6rem;pointer-events:all;animation:toast-in .2s ease}
+.toast.success{background:#15803d}.toast.error{background:#b91c1c}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.page-title{font-size:1.3rem;font-weight:700;color:var(--ink);margin:0}
+.page-sub{font-size:.82rem;color:var(--ink2);margin-top:.1rem}
+.section-title{font-size:.875rem;font-weight:600;color:var(--ink);margin:1.25rem 0 .75rem}
+.empty-state{padding:2.5rem;text-align:center;color:var(--ink3);font-size:.875rem}
+.mb-1{margin-bottom:.25rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-4{margin-bottom:1rem}
+.mt-1{margin-top:.25rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}
+.row{display:flex;flex-wrap:wrap;margin:0 -.75rem}
+.row.g-2{margin:0 -.25rem}.row.g-2>[class*=col]{padding:.25rem}
+.row.g-3{margin:0 -.375rem}.row.g-3>[class*=col]{padding:.375rem}
+.col-6{width:50%;padding:.375rem}.col-md-2,.col-md-3,.col-md-4,.col-md-6{padding:.375rem;width:100%}
+@media(min-width:768px){.col-md-2{width:16.666%}.col-md-3{width:25%}.col-md-4{width:33.333%}.col-md-6{width:50%}}
+.col-lg-4,.col-lg-8{width:100%;padding:.375rem}
+@media(min-width:992px){.col-lg-4{width:33.333%}.col-lg-8{width:66.666%}}
+.col-xl{flex:1;min-width:140px;padding:.375rem}
+.d-flex{display:flex}.align-items-center{align-items:center}.align-items-start{align-items:flex-start}
+.justify-content-between{justify-content:space-between}.justify-content-end{justify-content:flex-end}
+.flex-wrap{flex-wrap:wrap}.gap-2{gap:.5rem}.gap-3{gap:.75rem}
+.text-center{text-align:center}.fw-bold{font-weight:700}
+@media(max-width:767px){.side{width:0;transform:translateX(-100%)}.main-col{margin-left:0}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast-wrap" id="toast-wrap"></div>
+<script>
+/* ====== CONFIG ====== */
+const CFG={
+  API:"",   /* empty = same server: Nginx forwards /api/ to the app on this EC2 instance */
+  REGION:"ap-southeast-1",
+  CLIENT_ID:"4v6r1rk83koo32pptssq0svhmb"
+};
+/* =================== */
+const STATUSES=["Open","In Progress","Resolved","Closed"],PRIOS=["Low","Medium","High","Critical"];
+const SPECS=["Hardware","Software","Network"]; /* IT support specializations / ticket categories */
+const ROLE={employee:"Employee",it_support:"IT Support",admin:"IT Administrator"};
+
+/* IT support nav: 4 tabs only — no "All Tickets" */
+const NAV={
+  employee:[
+    ["#/dashboard","Dashboard","bi-grid-1x2-fill"],
+    ["#/new","New Ticket","bi-plus-circle-fill"],
+    ["#/notifications","Notifications","bi-bell-fill"]
+  ],
+  it_support:[
+    ["#/dashboard","Dashboard","bi-grid-1x2-fill"],
+    ["#/tickets/resolved","Resolved","bi-check-circle-fill"],
+    ["#/notifications","Notifications","bi-bell-fill"]
+  ],
+  admin:[
+    ["#/dashboard","Dashboard","bi-grid-1x2-fill"],
+    ["#/users","Users & Roles","bi-people-fill"],
+    ["#/tickets/all","All Tickets","bi-ticket-detailed-fill"],
+    ["#/activity","IT Activity","bi-activity"],
+    ["#/notifications","Notifications","bi-bell-fill"]
+  ]
+};
+const OK={
+  employee:["dashboard","new","ticket","notifications"],
+  it_support:["dashboard","tickets","ticket","notifications"],
+  admin:["dashboard","users","tickets","ticket","activity","notifications"]
+};
+
+let S={me:null,cats:[]},VIEW="all";
+const F={q:"",status:"",priority:"",category:"",sort:"newest"};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=d=>d?new Date(String(d).replace(" ","T")).toLocaleString():"";
+const fmtShort=d=>d?new Date(String(d).replace(" ","T")).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"";
+const sid=id=>"TKT-"+String(id).slice(0,8).toUpperCase();
+const initials=n=>String(n||"?").split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
+const pb=p=>`<span class="badge b-${p}"><i class="bi bi-circle-fill" style="font-size:.45rem;margin-right:.3rem;vertical-align:middle"></i>${p}</span>`;
+const sb=s=>`<span class="badge s-${s.replace(" ","-")}">${s}</span>`;
+const opts=(arr,sel)=>arr.map(a=>`<option ${a===sel?"selected":""}>${a}</option>`).join("");
+const flash=(m,ok)=>{const e=$("#flash");if(e){e.className="alert alert-"+(ok?"success":"danger");e.textContent=m;e.classList.remove("d-none");scrollTo(0,0)}};
+function toast(m,ok=true){
+  const wrap=document.getElementById("toast-wrap");
+  if(!wrap)return;
+  const t=document.createElement("div");
+  t.className="toast "+(ok?"success":"error");
+  t.innerHTML=`<i class="bi ${ok?"bi-check-circle-fill":"bi-x-circle-fill"}" style="flex-shrink:0"></i><span>${m}</span>`;
+  wrap.appendChild(t);
+  setTimeout(()=>{t.style.transition="opacity .3s";t.style.opacity="0";setTimeout(()=>t.remove(),350)},2800);
+}
+
+/* ── stat cards ── */
+const STAT_COLORS={"My tickets":"#2563eb","Open":"#0891b2","In Progress":"#7c3aed","Resolved or closed":"#16a34a","Available to pick up":"#2563eb","Assigned to me":"#7c3aed","Resolved":"#16a34a","Closed":"#64748b","Employees":"#2563eb","IT support staff":"#7c3aed","Total tickets":"#0891b2"};
+const STAT_ICONS={"My tickets":"bi-ticket-detailed","Open":"bi-folder2-open","In Progress":"bi-arrow-repeat","Resolved or closed":"bi-check-circle","Available to pick up":"bi-inbox","Assigned to me":"bi-person-check","Resolved":"bi-check-circle","Closed":"bi-archive","Employees":"bi-people","IT support staff":"bi-headset","Total tickets":"bi-ticket-detailed"};
+function cards(a){
+  return `<div class="row g-3 mb-4">${a.map(x=>{
+    const col=STAT_COLORS[x[0]]||"#2563eb",ico=STAT_ICONS[x[0]]||"bi-bar-chart";
+    return `<div class="col-xl col-6"><div class="stat-card"><div class="stat-icon" style="background:${col}18;color:${col}"><i class="bi ${ico}"></i></div><div><div class="stat-num">${x[1]}</div><div class="stat-lbl">${x[0]}</div></div></div></div>`;
+  }).join("")}</div>`;
+}
+
+/* ── password toggle helper ── */
+function pwField(id,label,extra=""){
+  return `<label class="form-label">${label}</label>
+  <div class="pw-wrap" style="margin-bottom:${extra||'.85rem'}">
+    <input id="${id}" type="password" class="form-control" required autocomplete="${id==="pw"?"current-password":"new-password"}">
+    <button type="button" class="pw-toggle" onclick="togglePw('${id}',this)" title="Show/hide password"><i class="bi bi-eye"></i></button>
+  </div>`;
+}
+function togglePw(id,btn){
+  const inp=document.getElementById(id);
+  if(!inp)return;
+  const show=inp.type==="password";
+  inp.type=show?"text":"password";
+  btn.innerHTML=show?'<i class="bi bi-eye-slash"></i>':'<i class="bi bi-eye"></i>';
+}
+
+/* ── Cognito ── */
+async function cog(target,body){
+  const r=await fetch(`https://cognito-idp.${CFG.REGION}.amazonaws.com/`,{method:"POST",headers:{"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityProviderService."+target},body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw new Error(j.message||j.__type||"Request failed");return j;
+}
+const keep=r=>{sessionStorage.setItem("at",r.AccessToken);if(r.RefreshToken)sessionStorage.setItem("rt",r.RefreshToken)};
+async function refresh(){const j=await cog("InitiateAuth",{AuthFlow:"REFRESH_TOKEN_AUTH",ClientId:CFG.CLIENT_ID,AuthParameters:{REFRESH_TOKEN:sessionStorage.getItem("rt")}});keep(j.AuthenticationResult)}
+function logout(){stopPolling();sessionStorage.clear();S.me=null;document.body.className="";location.hash="";showAuth()}
+
+/* ── API ── */
+async function api(path,o={},retry=true){
+  const r=await fetch(CFG.API.replace(/\/$/,"")+path,{method:o.method||"GET",headers:{"Authorization":"Bearer "+(sessionStorage.getItem("at")||""),"Content-Type":"application/json"},body:o.body?JSON.stringify(o.body):undefined});
+  if(r.status===401&&retry&&sessionStorage.getItem("rt")){try{await refresh();return api(path,o,false)}catch(e){logout();throw e}}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401)logout();throw new Error(j.error||"Request failed ("+r.status+")")}
+  return j;
+}
+
+/* ── Auth ── */
+function showAuth(mode="login",msg=""){
+  document.body.className="";
+  $("#app").innerHTML=`<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo"><i class="bi bi-headset"></i></div>
+    <h1 style="font-size:1.35rem;font-weight:700;margin:0 0 .2rem">IT Helpdesk</h1>
+    <p style="color:var(--ink2);font-size:.85rem;margin:0 0 1.5rem">Report a problem and track it until resolved.</p>
+    <div id="flash" class="alert ${msg?"alert-info":"d-none"}">${esc(msg)}</div>
+    ${mode==="login"?`<form onsubmit="return doLogin(event)">
+      <label class="form-label">Email</label>
+      <input id="em" type="email" class="form-control" style="margin-bottom:.85rem" required autocomplete="username">
+      ${pwField("pw","Password","1.1rem")}
+      <button class="btn btn-primary w-100" style="padding:.6rem">Sign in</button></form>
+      <p style="margin:.9rem 0 0;font-size:.82rem;text-align:center;color:var(--ink2)">No account? <a href="#" onclick="showAuth('register');return false">Create one</a> &nbsp;&bull;&nbsp; <a href="#" onclick="showAuth('forgot');return false">Forgot password?</a></p>`
+    :mode==="register"?`<form onsubmit="return doReg(event)">
+      <label class="form-label">Full name</label>
+      <input id="nm" class="form-control" style="margin-bottom:.85rem" required>
+      <label class="form-label">Email</label>
+      <input id="em" type="email" class="form-control" style="margin-bottom:.85rem" required>
+      ${pwField("pw","Password","")}
+      <div class="form-text" style="margin-bottom:1.1rem">At least 8 characters with upper and lower case letters, a number and a symbol.</div>
+      <button class="btn btn-primary w-100" style="padding:.6rem">Create account</button></form>
+      <p style="margin:.9rem 0 0;font-size:.82rem;text-align:center;color:var(--ink2)"><a href="#" onclick="showAuth('login');return false">&larr; Back to sign in</a></p>`
+    :mode==="confirm"?`<form onsubmit="return doConfirm(event)">
+      <p style="font-size:.875rem;color:var(--ink2)">We sent a 6-digit code to <b>${esc(sessionStorage.getItem("pend"))}</b>.</p>
+      <input id="cd" class="form-control" style="margin-bottom:1rem" placeholder="Verification code" required>
+      <button class="btn btn-primary w-100" style="padding:.6rem">Verify email</button></form>`
+    :mode==="forgot"?`<form onsubmit="return doForgot(event)">
+      <p style="font-size:.875rem;color:var(--ink2);margin-bottom:1rem">Enter your email address and we'll send you a reset code.</p>
+      <label class="form-label">Email</label>
+      <input id="em" type="email" class="form-control" style="margin-bottom:1.1rem" required autocomplete="username">
+      <button class="btn btn-primary w-100" style="padding:.6rem"><i class="bi bi-envelope"></i> Send reset code</button></form>
+      <p style="margin:.9rem 0 0;font-size:.82rem;text-align:center;color:var(--ink2)"><a href="#" onclick="showAuth('login');return false">&larr; Back to sign in</a></p>`
+    :`<form onsubmit="return doResetPw(event)">
+      <p style="font-size:.875rem;color:var(--ink2)">We sent a reset code to <b>${esc(sessionStorage.getItem("pend"))}</b>. Enter it below along with your new password.</p>
+      <label class="form-label">Verification code</label>
+      <input id="cd" class="form-control" style="margin-bottom:.85rem" placeholder="6-digit code" required autocomplete="one-time-code">
+      ${pwField("pw1","New password","")}
+      <div class="form-text" style="margin-bottom:.85rem">At least 8 characters with upper and lower case letters, a number and a symbol.</div>
+      ${pwField("pw2","Confirm new password","1.1rem")}
+      <button class="btn btn-primary w-100" style="padding:.6rem"><i class="bi bi-lock-fill"></i> Reset password</button></form>
+      <p style="margin:.9rem 0 0;font-size:.82rem;text-align:center;color:var(--ink2)"><a href="#" onclick="showAuth('login');return false">&larr; Back to sign in</a></p>`}
+  </div></div>`;
+}
+async function doLogin(e){e.preventDefault();try{const j=await cog("InitiateAuth",{AuthFlow:"USER_PASSWORD_AUTH",ClientId:CFG.CLIENT_ID,AuthParameters:{USERNAME:$("#em").value.trim(),PASSWORD:$("#pw").value}});keep(j.AuthenticationResult);location.hash="#/dashboard";await start()}catch(x){flash(x.message)}return false}
+async function doReg(e){e.preventDefault();const em=$("#em").value.trim();try{await cog("SignUp",{ClientId:CFG.CLIENT_ID,Username:em,Password:$("#pw").value,UserAttributes:[{Name:"email",Value:em},{Name:"name",Value:$("#nm").value.trim()}]});sessionStorage.setItem("pend",em);showAuth("confirm")}catch(x){flash(x.message)}return false}
+async function doConfirm(e){e.preventDefault();try{await cog("ConfirmSignUp",{ClientId:CFG.CLIENT_ID,Username:sessionStorage.getItem("pend"),ConfirmationCode:$("#cd").value.trim()});showAuth("login","Email verified. You can sign in now.")}catch(x){flash(x.message)}return false}
+async function doForgot(e){
+  e.preventDefault();
+  const em=$("#em").value.trim();
+  try{
+    await cog("ForgotPassword",{ClientId:CFG.CLIENT_ID,Username:em});
+    sessionStorage.setItem("pend",em);
+    showAuth("reset");
+  }catch(x){flash(x.message)}
+  return false;
+}
+async function doResetPw(e){
+  e.preventDefault();
+  const pw1=document.getElementById("pw1").value;
+  const pw2=document.getElementById("pw2").value;
+  if(pw1!==pw2){flash("Passwords do not match.");return false;}
+  try{
+    await cog("ConfirmForgotPassword",{ClientId:CFG.CLIENT_ID,Username:sessionStorage.getItem("pend"),ConfirmationCode:$("#cd").value.trim(),Password:pw1});
+    showAuth("login","Password reset successfully. You can sign in now.");
+  }catch(x){flash(x.message)}
+  return false;
+}
+
+/* ── Shell ── */
+async function start(){
+  try{S.me=await api("/api/me");S.cats=await api("/api/categories")}catch(e){return showAuth("login",sessionStorage.getItem("at")?e.message:"")}
+  const r=S.me.role;document.body.className="role-"+r;
+  const navLinks=NAV[r].map(l=>`<a href="${l[0]}" class="nav-link"><i class="bi ${l[2]}"></i><span>${l[1]}</span>${l[1]==="Notifications"?'<span id="nb" class="nav-badge d-none"></span>':""}</a>`).join("");
+  $("#app").innerHTML=`<div class="app-wrap">
+    <nav class="side" id="nav">
+      <div class="brand"><div class="brand-icon"><i class="bi bi-headset"></i></div><div><div class="brand-text">IT Helpdesk</div><div class="brand-sub">Support Portal</div></div></div>
+      <div class="nav-section">${navLinks}</div>
+      <div class="side-footer">
+        <div class="user-row">
+          <div class="user-avatar">${initials(S.me.full_name)}</div>
+          <div class="user-info"><div class="user-name">${esc(S.me.full_name)}</div><div class="user-role">${ROLE[r]}</div></div>
+        </div>
+        <button class="signout-btn" onclick="logout()"><i class="bi bi-box-arrow-left"></i> Sign out</button>
+      </div>
+    </nav>
+    <div class="main-col">
+      <div class="topbar">
+        ${r==="employee"?`<a href="#/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Ticket</a>`:""}
+        <a href="#/notifications" class="tb-icon-btn" id="notif-btn"><i class="bi bi-bell"></i><span id="nb2" class="tb-badge d-none"></span></a>
+        <div style="display:flex;align-items:center;gap:.5rem">
+          <div class="user-avatar" style="width:30px;height:30px;font-size:.7rem">${initials(S.me.full_name)}</div>
+          <span style="font-size:.825rem;font-weight:500;color:var(--ink)">${esc(S.me.full_name)}</span>
+        </div>
+      </div>
+      <div class="content-area"><div id="flash" class="alert d-none"></div><div id="view"></div></div>
+    </div>
+  </div>`;
+  if(!location.hash||location.hash==="#")location.hash="#/dashboard";route();
+}
+async function route(){
+  if(!S.me)return;
+  const h=location.hash||"#/dashboard",m=h.split("/"),p=m[1]||"dashboard";
+  if(!OK[S.me.role].includes(p)){location.hash="#/dashboard";return}
+  document.querySelectorAll(".nav-link").forEach(a=>a.classList.toggle("on",a.getAttribute("href")===h));
+  $("#flash").classList.add("d-none");badge();
+  try{
+    if(p==="tickets")await vList(m[2]||"all");
+    else if(p==="new")vNew();
+    else if(p==="ticket")await vTicket(m[2]); // startChatPolling called inside vTicket
+    else if(p==="notifications"){await vNotifs();startPagePolling();}
+    else if(p==="users")await vUsers();
+    else if(p==="activity")await vActivity();
+    else{await({employee:vEmpDash,it_support:vItDash,admin:vAdminDash})[S.me.role]();startPagePolling();}
+  }catch(e){flash(e.message)}
+}
+addEventListener("hashchange",()=>{stopPolling();route();});
+
+/* ── Live polling ── */
+let _pollChat=null,_pollBadge=null,_pollPage=null,_pollTicketId=null;
+
+function stopPolling(){
+  if(_pollChat){clearInterval(_pollChat);_pollChat=null;}
+  if(_pollBadge){clearInterval(_pollBadge);_pollBadge=null;}
+  if(_pollPage){clearInterval(_pollPage);_pollPage=null;}
+  _pollTicketId=null;
+}
+
+function startChatPolling(tid){
+  if(_pollTicketId===tid)return;
+  stopPolling();
+  _pollTicketId=tid;
+  _pollChat=setInterval(()=>refreshChat(tid),1000);
+  _pollBadge=setInterval(()=>badge(),5000);
+}
+
+function startPagePolling(){
+  stopPolling();
+  _pollPage=setInterval(async()=>{
+    if(!S.me)return;
+    const h=location.hash||"#/dashboard";
+    if(h.includes("#/ticket/"))return;
+    try{
+      if(h==="#/notifications"||h.startsWith("#/notifications"))await vNotifs();
+      else if(h==="#/dashboard"||h==="#/"||h==="")await({employee:vEmpDash,it_support:vItDash,admin:vAdminDash})[S.me.role]();
+      badge();
+    }catch(e){}
+  },3000);
+  _pollBadge=setInterval(()=>badge(),5000);
+}
+
+let _lastMsgIds=new Set(),_lastSig="",_rerendering=false;
+function ticketSig(d){const t=d.ticket;return [t.status,t.priority,t.assigned_to,t.category,d.attachments.length,d.logs.length].join("|")}
+async function markTicketRead(tid){
+  try{await api("/api/notifications/read",{method:"POST",body:{ticket_id:tid}});badge()}catch(e){}
+}
+async function refreshChat(tid){
+  // Only run if we're still on the same ticket page
+  if(!location.hash.includes(tid))return stopPolling();
+  const chatArea=document.getElementById("chat-area");
+  if(!chatArea)return stopPolling();
+  try{
+    const d=await api("/api/tickets/"+tid);
+    if(!location.hash.includes(tid))return;
+    // Ticket itself changed (status, assignee, priority, category, files, history): redraw the whole page so buttons update without a manual refresh
+    if(_lastSig&&ticketSig(d)!==_lastSig&&!_rerendering){
+      _rerendering=true;
+      try{
+        const old=document.getElementById("mb"),draft=old?old.value:"",hadFocus=old&&document.activeElement===old;
+        await vTicket(tid);
+        const nb=document.getElementById("mb");
+        if(nb&&draft){nb.value=draft;if(hadFocus)nb.focus();}
+      }finally{_rerendering=false}
+      return;
+    }
+    const newIds=new Set(d.messages.map(m=>m.id));
+    // Check if there are any new messages
+    const hasNew=d.messages.some(m=>!_lastMsgIds.has(m.id));
+    if(hasNew){
+      _lastMsgIds=newIds;
+      // Remember scroll position — only auto-scroll if user is near bottom
+      const atBottom=chatArea.scrollHeight-chatArea.scrollTop-chatArea.clientHeight<60;
+      // Re-render only the chat bubbles, not the full page
+      function bubble(m){
+        const mine=String(m.sender_id)===String(S.me.id);
+        return `<div class="bubble-row ${mine?"mine":"them"}">
+          <div class="bubble-av" style="${mine?"background:var(--accent)":""}">${initials(m.sender)}</div>
+          <div class="bubble-wrap">
+            ${!mine?`<span class="bubble-name" style="font-size:.72rem;color:var(--ink2);margin-bottom:.15rem">${esc(m.sender)}</span>`:""}
+            <div class="bubble ${mine?"mine":"them"}">${esc(m.body)}</div>
+            <span class="bubble-meta">${fmt(m.created_at)}</span>
+          </div>
+        </div>`;
+      }
+      chatArea.innerHTML=d.messages.length
+        ?d.messages.map(bubble).join("")
+        :'<p style="color:var(--ink3);font-size:.875rem;text-align:center;padding:1rem 0">No messages yet. Start the conversation below.</p>';
+      if(atBottom)chatArea.scrollTop=chatArea.scrollHeight;
+      // The ticket is open on screen, so its new messages are already seen
+      markTicketRead(tid);
+    }
+  }catch(e){/* silently ignore poll errors */}
+}
+
+async function badge(){
+  if(!S.me)return;
+  try{const n=(await api("/api/notifications")).unread;[$("#nb"),$("#nb2")].forEach(b=>{if(b){b.textContent=n;b.classList.toggle("d-none",!n)}})}catch(e){}
+}
+
+/* ── Tables ── */
+function table(rows){
+  if(!rows.length)return `<div class="card"><div class="empty-state"><i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No tickets here yet.</div></div>`;
+  return `<div class="tbl-wrap"><div style="overflow-x:auto"><table>
+    <thead><tr><th>ID</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Submitted by</th><th>Assigned to</th><th>Created</th></tr></thead>
+    <tbody>`+rows.map(t=>`<tr class="click" onclick="location.hash='#/ticket/${t.id}'">
+      <td><span style="font-family:monospace;font-size:.8rem;color:var(--accent);font-weight:600">${sid(t.id)}</span></td>
+      <td style="font-weight:500;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.subject)}</td>
+      <td style="color:var(--ink2)">${esc(t.category)}</td>
+      <td>${pb(t.priority)}</td><td>${sb(t.status)}</td>
+      <td>${esc(t.created_by_name)}</td>
+      <td><span style="font-weight:${t.assigned_name?600:400};color:${t.assigned_name?"var(--ink)":"var(--ink3)"}">${esc(t.assigned_name||"Unassigned")}</span></td>
+      <td style="color:var(--ink3);font-size:.8rem;white-space:nowrap">${fmtShort(t.created_at)}</td>
+    </tr>`).join("")+`</tbody></table></div></div>`;
+}
+const actTable=a=>a.length?`<div class="tbl-wrap"><div style="overflow-x:auto"><table>
+  <thead><tr><th>When</th><th>IT Support</th><th>Ticket</th><th>Action</th></tr></thead>
+  <tbody>`+a.map(x=>`<tr class="click" onclick="location.hash='#/ticket/${x.ticket_id}'">
+    <td style="color:var(--ink3);font-size:.8rem;white-space:nowrap">${fmtShort(x.created_at)}</td>
+    <td style="font-weight:500">${esc(x.actor)}</td>
+    <td><span style="font-family:monospace;font-size:.8rem;color:var(--accent)">${sid(x.ticket_id)}</span> ${esc(x.subject)}</td>
+    <td>${esc(x.details)}</td>
+  </tr>`).join("")+`</tbody></table></div></div>`
+  :`<div class="card"><div class="empty-state"><i class="bi bi-activity" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No IT activity yet.</div></div>`;
+
+/* ── Dashboards ── */
+async function vEmpDash(){
+  VIEW="all";
+  const [st,ts]=await Promise.all([api("/api/stats"),fetchTickets()]),b=st.by_status;
+  $("#view").innerHTML=`<div class="d-flex justify-content-between align-items-start mb-4">
+    <div><div class="page-title">My Dashboard</div><div class="page-sub">Track the status of your reported issues</div></div>
+    <a class="btn btn-primary" href="#/new"><i class="bi bi-plus-lg"></i> New Ticket</a></div>`+
+  cards([["My tickets",st.total],["Open",b.Open||0],["In Progress",b["In Progress"]||0],["Resolved or closed",(b.Resolved||0)+(b.Closed||0)]])+
+  `<div class="section-title">My Tickets</div>`+ctl()+table(ts);
+}
+async function vItDash(){
+  const [st,mi]=await Promise.all([api("/api/stats"),api("/api/tickets?view=mine&sort=priority")]);
+  const active=mi.filter(t=>!["Resolved","Closed"].includes(t.status));
+  const myOpen=active.filter(t=>t.status==="Open").length;
+  const myInProg=active.filter(t=>t.status==="In Progress").length;
+  const myResolved=mi.filter(t=>t.status==="Resolved").length;
+  const myTotal=active.length;
+  $("#view").innerHTML=`<div class="page-title mb-1">IT Support Dashboard</div><div class="page-sub mb-4">Your assigned tickets</div>`+
+  cards([["Assigned to me",myTotal],["Open",myOpen],["In Progress",myInProg],["Resolved",myResolved]])+
+  `<div class="section-title">My Active Tickets</div>`+(active.length?table(active):`<div class="card"><div class="empty-state"><i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No active tickets assigned to you.</div></div>`);
+}
+async function vAdminDash(){
+  const [st,ac]=await Promise.all([api("/api/stats"),api("/api/activity")]),b=st.by_status,u=st.users||{};
+  const wl=st.workload||[], bc=st.by_category||[];
+
+  const specColor={Hardware:"#d97706",Software:"#2563eb",Network:"#16a34a"};
+  const specIcon={Hardware:"bi-cpu",Software:"bi-code-slash",Network:"bi-wifi"};
+
+  /* Category breakdown cards */
+  const catCards=bc.length?`<div class="row g-3 mb-4">${bc.map(c=>{
+    const col=specColor[c.category]||"#64748b", ico=specIcon[c.category]||"bi-tag";
+    const pct=c.total>0?Math.round((c.done/c.total)*100):0;
+    return `<div class="col-xl col-6"><div class="stat-card" style="flex-direction:column;align-items:flex-start;gap:.5rem">
+      <div style="display:flex;align-items:center;gap:.6rem;width:100%">
+        <div class="stat-icon" style="background:${col}18;color:${col}"><i class="bi ${ico}"></i></div>
+        <div><div class="stat-num">${c.total}</div><div class="stat-lbl">${c.category}</div></div>
+        <span style="margin-left:auto;font-size:.75rem;font-weight:600;color:${col}">${pct}% done</span>
+      </div>
+      <div style="width:100%;height:5px;background:var(--line);border-radius:99px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${col};border-radius:99px;transition:width .4s"></div>
+      </div>
+      <div style="font-size:.75rem;color:var(--ink2);display:flex;gap:1rem">
+        <span><b style="color:var(--ink)">${c.active}</b> active</span>
+        <span><b style="color:${col}">${c.done}</b> resolved/closed</span>
+      </div>
+    </div></div>`;
+  }).join("")}</div>`:"";
+
+  /* IT staff workload table */
+  const wlTable=wl.length?`<div class="tbl-wrap"><div style="overflow-x:auto"><table>
+    <thead><tr><th>IT Support Staff</th><th>Specialization</th><th>Active Tickets</th><th>Resolved</th><th>Total</th><th>Load</th></tr></thead>
+    <tbody>${wl.map(s=>{
+      const col=specColor[s.specialization]||"#64748b";
+      const maxActive=Math.max(...wl.map(x=>x.active),1);
+      const barW=Math.round((s.active/maxActive)*100);
+      const loadColor=s.active>=5?"#b91c1c":s.active>=3?"#d97706":"#16a34a";
+      return `<tr>
+        <td style="font-weight:500"><div style="display:flex;align-items:center;gap:.5rem">
+          <div class="user-avatar" style="width:28px;height:28px;font-size:.65rem">${initials(s.full_name)}</div>${esc(s.full_name)}
+        </div></td>
+        <td><span class="badge" style="background:${col}18;color:${col}"><i class="bi ${specIcon[s.specialization]||"bi-tag"}" style="margin-right:.3rem"></i>${esc(s.specialization||"—")}</span></td>
+        <td><b style="color:${loadColor}">${s.active}</b></td>
+        <td style="color:var(--ink2)">${s.resolved}</td>
+        <td style="color:var(--ink3)">${s.total}</td>
+        <td style="min-width:100px"><div style="height:8px;background:var(--line);border-radius:99px;overflow:hidden">
+          <div style="height:100%;width:${barW}%;background:${loadColor};border-radius:99px;transition:width .4s"></div>
+        </div></td>
+      </tr>`;
+    }).join("")}</tbody></table></div></div>`
+  :`<div class="card"><div class="empty-state">No IT support staff yet.</div></div>`;
+
+  $("#view").innerHTML=`<div class="page-title mb-1">Administrator Dashboard</div><div class="page-sub mb-4">System overview and management</div>`+
+  cards([["Employees",u.employee||0],["IT support staff",u.it_support||0]])+
+  cards([["Total tickets",st.total],["Open",b.Open||0],["In Progress",b["In Progress"]||0],["Resolved",b.Resolved||0],["Closed",b.Closed||0]])+
+  `<div class="section-title"><i class="bi bi-tags" style="margin-right:.4rem"></i>Tickets by Category</div>`+catCards+
+  `<div class="section-title" style="margin-top:1.5rem"><i class="bi bi-people" style="margin-right:.4rem"></i>IT Staff Workload</div>`+wlTable;
+}
+
+/* ── Ticket list (IT support: view maps to status filter) ── */
+const VT={all:"All Tickets",available:"Available Tickets",mine:"Assigned to Me",resolved:"Resolved Tickets"};
+function ctl(){return `<div class="card card-body mb-3" style="padding:.85rem 1rem">
+  <div class="row g-2">
+    <div class="col-md-4" style="padding:.25rem">
+      <div style="position:relative">
+        <i class="bi bi-search" style="position:absolute;left:.7rem;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:.85rem"></i>
+        <input id="fq" class="form-control" style="padding-left:2.1rem" placeholder="Search by title or ticket ID" value="${esc(F.q)}" onkeydown="if(event.key==='Enter')applyF()">
+      </div>
+    </div>
+    <div class="col-md-2" style="padding:.25rem"><select id="fs" class="form-select" onchange="applyF()"><option value="">All Statuses</option>${opts(STATUSES,F.status)}</select></div>
+    <div class="col-md-2" style="padding:.25rem"><select id="fp" class="form-select" onchange="applyF()"><option value="">All Priorities</option>${opts(PRIOS,F.priority)}</select></div>
+    <div class="col-md-2" style="padding:.25rem"><select id="fc" class="form-select" onchange="applyF()"><option value="">All Categories</option>${S.cats.map(c=>`<option value="${c.id}" ${c.id===F.category?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="col-md-2" style="padding:.25rem"><select id="fo" class="form-select" onchange="applyF()">${[["newest","Newest first"],["oldest","Oldest first"],["priority","Priority"],["status","Status"],["updated","Recently updated"]].map(o=>`<option value="${o[0]}" ${o[0]===F.sort?"selected":""}>${o[1]}</option>`).join("")}</select></div>
+  </div></div>`}
+async function fetchTickets(){
+  const qs=new URLSearchParams({view:VIEW});
+  if(VIEW==="resolved")qs.set("status","Resolved");
+  for(const k in F)if(F[k])qs.set(k,F[k]);
+  return api("/api/tickets?"+qs);
+}
+async function vList(view){
+  if(view!==undefined&&view!==VIEW){VIEW=view;Object.assign(F,{q:"",status:"",priority:"",category:"",sort:"newest"})}
+  const ts=await fetchTickets();
+  $("#view").innerHTML=`<div class="d-flex justify-content-between align-items-center mb-4">
+    <div><div class="page-title">${VT[VIEW]||"Tickets"}</div><div class="page-sub">${ts.length} ticket${ts.length!==1?"s":""} found</div></div></div>`+ctl()+table(ts);
+}
+function applyF(){F.q=$("#fq").value.trim();F.status=$("#fs").value;F.priority=$("#fp").value;F.category=$("#fc").value;F.sort=$("#fo").value;(S.me.role==="employee"&&(location.hash||"#/dashboard")==="#/dashboard")?vEmpDash():vList()}
+
+/* ── New ticket ── */
+let PENDING=[];
+function pickFiles(inp){
+  for(const f of inp.files){
+    if(f.size>5*1024*1024){flash(f.name+" is larger than 5 MB.");continue}
+    if(!PENDING.some(x=>x.name===f.name&&x.size===f.size))PENDING.push(f);
+  }
+  inp.value="";showFiles();
+}
+function showFiles(){
+  $("#fl-list").innerHTML=PENDING.map((f,i)=>`
+    <div class="attach-item">
+      <i class="bi bi-file-earmark attach-icon"></i>
+      <span style="flex:1;font-size:.82rem">${esc(f.name)} <span style="color:var(--ink3)">(${Math.ceil(f.size/1024)} KB)</span></span>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="dropFile(${i})">Remove</button>
+    </div>`).join("")
+}
+function dropFile(i){PENDING.splice(i,1);showFiles()}
+function vNew(){
+  PENDING=[];
+  $("#view").innerHTML=`
+  <div class="page-title mb-1">Submit a Support Request</div>
+  <div class="page-sub mb-4">Describe your issue and our IT team will get back to you.</div>
+  <div class="card" style="max-width:720px"><div class="card-body">
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:.7rem 1rem;margin-bottom:1.25rem;font-size:.825rem;color:#1e40af;display:flex;gap:.6rem;align-items:flex-start">
+      <i class="bi bi-info-circle-fill" style="margin-top:.1rem"></i>
+      <span>Please provide as much detail as possible to help us resolve your issue faster.</span>
+    </div>
+    <form onsubmit="return mkTicket(event)">
+      <label class="form-label">Subject <span style="color:#ef4444">*</span></label>
+      <input id="sj" class="form-control" style="margin-bottom:1rem" maxlength="200" placeholder="e.g. Computer not turning on" required>
+      <div class="row g-3" style="margin-bottom:1rem">
+        <div class="col-md-6">
+          <label class="form-label">Category <span style="color:#ef4444">*</span></label>
+          <select id="ct" class="form-select">${SPECS.map(s=>`<option value="${s}">${s}</option>`).join("")}</select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Priority <span style="color:#ef4444">*</span></label>
+          <select id="pr" class="form-select">${opts(PRIOS,"Medium")}</select>
+        </div>
+      </div>
+      <label class="form-label">Description <span style="color:#ef4444">*</span></label>
+      <textarea id="ds" class="form-control" style="margin-bottom:1rem" rows="5" placeholder="Describe the problem in detail..." required></textarea>
+      <label class="form-label">Attachments <span style="color:var(--ink3);font-weight:400">(optional, up to 5 MB each)</span></label>
+      <label style="display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;border:2px dashed var(--line);border-radius:8px;cursor:pointer;font-size:.825rem;color:var(--ink2);margin-bottom:.6rem">
+        <i class="bi bi-paperclip" style="color:var(--accent)"></i><span>Choose files to attach</span>
+        <input id="fl" type="file" multiple style="display:none" onchange="pickFiles(this)">
+      </label>
+      <div id="fl-list" style="margin-bottom:1rem"></div>
+      <div style="display:flex;gap:.75rem;justify-content:flex-end">
+        <a href="#/dashboard" class="btn btn-outline">Cancel</a>
+        <button class="btn btn-primary" id="sb"><i class="bi bi-send"></i> Submit Ticket</button>
+      </div>
+    </form>
+  </div></div>`;
+}
+async function mkTicket(e){
+  e.preventDefault();$("#sb").disabled=true;let t;
+  try{t=await api("/api/tickets",{method:"POST",body:{subject:$("#sj").value,description:$("#ds").value,category_name:$("#ct").value,priority:$("#pr").value}})}
+  catch(x){flash(x.message);$("#sb").disabled=false;return false}
+  try{for(const f of PENDING)await upload(t.id,f)}
+  catch(x){try{await api("/api/tickets/"+t.id,{method:"DELETE"})}catch(_){}
+    flash("Ticket not submitted — file upload failed. "+x.message);$("#sb").disabled=false;return false}
+  /* show assignment toast before navigating */
+  if(t.assigned_to_name){
+    toast(`✓ Ticket submitted and assigned to ${t.assigned_to_name} (${t.category})`);
+  } else {
+    toast(`✓ Ticket submitted — no ${t.category||""} specialist available yet`);
+  }
+  setTimeout(()=>{ location.hash="#/ticket/"+t.id; },1200);
+  return false;
+}
+async function upload(tid,f){
+  const ct=f.type||"application/octet-stream";
+  const p=await api(`/api/tickets/${tid}/attachments/presign`,{method:"POST",body:{file_name:f.name,content_type:ct,size:f.size}});
+  let r;try{r=await fetch(p.upload_url,{method:"PUT",headers:{"Content-Type":ct},body:f})}
+  catch(e){let host="";try{host=new URL(p.upload_url).host}catch(_){}
+    throw new Error("Could not reach file storage ("+host+") for "+f.name+".")}
+  if(!r.ok)throw new Error("File storage refused "+f.name+" (HTTP "+r.status+").");
+  await api(`/api/tickets/${tid}/attachments`,{method:"POST",body:p});
+}
+
+/* ── Attachment preview ── */
+function isImage(name){return /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(name)}
+function previewImg(url,name){
+  const ov=document.createElement("div");
+  ov.className="preview-overlay";
+  ov.innerHTML=`<div class="preview-box">
+    <button class="preview-close" onclick="this.closest('.preview-overlay').remove()" title="Close">&times;</button>
+    <img src="${esc(url)}" alt="${esc(name)}">
+    <div style="padding:.5rem .85rem .75rem;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:.82rem;color:var(--ink2)">${esc(name)}</span>
+      <a href="${esc(url)}" download target="_blank" class="btn btn-sm btn-primary"><i class="bi bi-download"></i> Download</a>
+    </div>
+  </div>`;
+  ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});
+  document.body.appendChild(ov);
+}
+function attachHtml(a){
+  const img=isImage(a.file_name);
+  return `<div class="attach-item">
+    ${img?`<img class="attach-thumb" src="${esc(a.url)}" alt="${esc(a.file_name)}" onclick="previewImg('${esc(a.url)}','${esc(a.file_name)}')" title="Click to preview">`
+         :`<i class="bi bi-file-earmark attach-icon"></i>`}
+    <div style="flex:1;min-width:0">
+      <a href="${esc(a.url)}" target="_blank" rel="noopener" style="font-size:.82rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">${esc(a.file_name)}</a>
+      <span style="font-size:.75rem;color:var(--ink3)">${Math.ceil(a.size_bytes/1024)} KB &bull; ${esc(a.uploader)}</span>
+    </div>
+    ${img?`<button class="btn btn-ghost btn-sm" onclick="previewImg('${esc(a.url)}','${esc(a.file_name)}')" title="Preview"><i class="bi bi-eye"></i></button>`:""}
+    <a href="${esc(a.url)}" download="${esc(a.file_name)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" title="Download"><i class="bi bi-download"></i></a>
+  </div>`;
+}
+
+/* ── Ticket detail ── */
+async function vTicket(id){
+  const d=await api("/api/tickets/"+id),t=d.ticket,r=S.me.role;
+  const staff=r==="admin"
+    ? await api("/api/staff-by-category?category="+encodeURIComponent(t.category||"")).catch(()=>[])
+    : r==="it_support" ? await api("/api/staff").catch(()=>[]) : [];
+  const canWork=r==="it_support"&&(!t.assigned_to||t.assigned_to===S.me.id);
+  const canAssign=r==="admin"||canWork;
+  const canUpload=r==="employee"||canWork;
+  const canReply=r==="employee"||canWork;
+  const isAssignedToMe=r==="it_support"&&t.assigned_to===S.me.id;
+  const backHref=r==="employee"?"#/dashboard":"#/tickets/available";
+
+  /* messenger-style bubbles */
+  function bubble(m){
+    const mine=String(m.sender_id)===String(S.me.id);
+    return `<div class="bubble-row ${mine?"mine":"them"}">
+      <div class="bubble-av" style="${mine?"background:var(--accent)":""}">${initials(m.sender)}</div>
+      <div class="bubble-wrap">
+        ${!mine?`<span class="bubble-name" style="font-size:.72rem;color:var(--ink2);margin-bottom:.15rem">${esc(m.sender)}</span>`:""}
+        <div class="bubble ${mine?"mine":"them"}">${esc(m.body)}</div>
+        <span class="bubble-meta">${fmt(m.created_at)}</span>
+      </div>
+    </div>`;
+  }
+
+  $("#view").innerHTML=`
+  <a href="${backHref}" style="display:inline-flex;align-items:center;gap:.35rem;font-size:.85rem;color:var(--ink2);margin-bottom:1rem;text-decoration:none" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--ink2)'">
+    <i class="bi bi-arrow-left"></i> Back
+  </a>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-bottom:.5rem">
+    <span style="font-family:monospace;font-size:.85rem;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:.2rem .6rem;border-radius:6px">${sid(t.id)}</span>
+    ${pb(t.priority)} ${sb(t.status)}
+  </div>
+  <h2 style="font-size:1.3rem;font-weight:700;margin:0 0 .4rem">${esc(t.subject)}</h2>
+  <p style="font-size:.82rem;color:var(--ink2);margin:0 0 1.25rem">${esc(t.category)} &bull; Submitted by <b>${esc(t.created_by_name)}</b> &bull; ${fmt(t.created_at)}</p>
+  ${t.status==="Resolved"?`
+  <div style="background:#dcfce7;border:1.5px solid #86efac;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem">
+    <i class="bi bi-check-circle-fill" style="font-size:1.4rem;color:#16a34a;flex-shrink:0"></i>
+    <div>
+      <div style="font-weight:700;color:#15803d;font-size:.95rem">This ticket has been resolved</div>
+      <div style="font-size:.8rem;color:#166534;margin-top:.1rem">The assigned IT support staff has marked this issue as resolved.${t.resolved_at?` Resolved on ${fmtShort(t.resolved_at)}.`:""}</div>
+    </div>
+  </div>`:t.status==="Closed"?`
+  <div style="background:#f1f5f9;border:1.5px solid #cbd5e1;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem">
+    <i class="bi bi-archive-fill" style="font-size:1.4rem;color:#64748b;flex-shrink:0"></i>
+    <div>
+      <div style="font-weight:700;color:#475569;font-size:.95rem">This ticket is closed</div>
+      <div style="font-size:.8rem;color:#64748b;margin-top:.1rem">This ticket has been closed and is no longer active.</div>
+    </div>
+  </div>`:""}
+
+  <div class="detail-meta mb-4">
+    <div class="detail-meta-item"><div class="detail-meta-label"><i class="bi bi-tag"></i> Category</div><div class="detail-meta-val">${esc(t.category)}</div></div>
+    <div class="detail-meta-item"><div class="detail-meta-label"><i class="bi bi-exclamation-circle"></i> Priority</div><div class="detail-meta-val">${pb(t.priority)}</div></div>
+    <div class="detail-meta-item"><div class="detail-meta-label"><i class="bi bi-calendar3"></i> Created</div><div class="detail-meta-val">${fmtShort(t.created_at)}</div></div>
+    <div class="detail-meta-item">
+      <div class="detail-meta-label"><i class="bi bi-person-badge"></i> Assigned To</div>
+      <div class="detail-meta-val" style="color:${t.assigned_name?"var(--accent)":"var(--ink3)"}">
+        ${t.assigned_name?`<i class="bi bi-person-check" style="margin-right:.25rem"></i>${esc(t.assigned_name)}${t.assigned_specialization?` <span style="font-size:.7rem;font-weight:500;color:var(--ink3)">(${esc(t.assigned_specialization)})</span>`:""}` :`<i class="bi bi-person-dash" style="margin-right:.25rem"></i>Unassigned`}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card mb-3"><div class="card-body">
+        <div class="section-title" style="margin-top:0"><i class="bi bi-file-text" style="margin-right:.3rem"></i>Description</div>
+        <div style="white-space:pre-wrap;font-size:.875rem;color:var(--ink2)">${esc(t.description)}</div>
+      </div></div>
+
+      <div class="section-title"><i class="bi bi-chat-dots" style="margin-right:.3rem"></i>Conversation</div>
+      <div class="card mb-3"><div class="card-body" style="padding:.75rem">
+        <div class="chat-area" id="chat-area">
+          ${d.messages.length?d.messages.map(bubble).join(""):'<p style="color:var(--ink3);font-size:.875rem;text-align:center;padding:1rem 0">No messages yet. Start the conversation below.</p>'}
+        </div>
+        ${r==="admin"?'<p style="font-size:.82rem;color:var(--ink3);border-top:1px solid var(--line);padding-top:.75rem;margin:0"><i class="bi bi-shield-check"></i> Administrator view — employees and IT support handle replies.</p>':
+          canReply?`<div style="border-top:1px solid var(--line);padding-top:.85rem;display:flex;flex-direction:column;gap:.6rem">
+            ${r==="it_support"?"":`<!-- no internal note -->`}
+            <div style="display:flex;gap:.6rem;align-items:flex-end">
+              <textarea id="mb" class="form-control" rows="2" placeholder="Write a message…" style="flex:1;resize:none" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg('${t.id}')}"></textarea>
+              <button class="btn btn-primary" onclick="sendMsg('${t.id}')" style="height:38px"><i class="bi bi-send-fill"></i></button>
+            </div>
+            <span style="font-size:.72rem;color:var(--ink3)">Press Enter to send, Shift+Enter for new line</span>
+          </div>`:'<p style="font-size:.82rem;color:var(--ink3);border-top:1px solid var(--line);padding-top:.75rem;margin:0">This ticket is assigned to another IT support member.</p>'}
+      </div></div>
+
+      <div class="section-title" style="margin-top:1.75rem"><i class="bi bi-clock-history" style="margin-right:.3rem"></i>Ticket History</div>
+      <ul class="timeline">${d.logs.map(l=>`<li><span style="color:var(--ink3)">${fmt(l.created_at)}</span> &bull; <b>${esc(l.actor)}</b>: ${esc(l.details)}${l.is_internal?' <span class="badge" style="background:#fef3c7;color:#92400e">internal</span>':""}</li>`).join("")}</ul>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card mb-3"><div class="card-body">
+        <div class="section-title" style="margin-top:0"><i class="bi bi-sliders" style="margin-right:.3rem"></i>Ticket Actions</div>
+        ${canWork?`
+          <label class="form-label">Status</label>
+          <select class="form-select" style="margin-bottom:.75rem" onchange="upd('${t.id}',{status:this.value})">${opts(STATUSES,t.status)}</select>
+          <label class="form-label">Priority</label>
+          <select class="form-select" style="margin-bottom:.75rem" onchange="upd('${t.id}',{priority:this.value})">${opts(PRIOS,t.priority)}</select>
+          <button class="btn btn-outline-success btn-sm w-100" style="margin-bottom:.5rem" onclick="confirmResolve('${t.id}')"><i class="bi bi-check-circle"></i> Mark as Resolved</button>`:""}
+
+        ${canAssign?`
+          <label class="form-label" style="margin-top:.5rem">Assign to</label>
+          ${r==="admin"?`
+            <select id="reassign-select" class="form-select" onchange="reassignTicket('${t.id}',this.value)">
+              <option value="">— Select ${esc(t.category)} specialist —</option>
+              ${staff.filter(s=>s.specialization===t.category).map(s=>`
+                <option value="${s.id}" ${s.id===t.assigned_to?"selected":""}>
+                  ${esc(s.full_name)}${s.id===t.assigned_to?" (current)":""}${s.active_tickets!=null?" · "+s.active_tickets+" active":""}
+                </option>`).join("")}
+            </select>
+            ${!staff.filter(s=>s.specialization===t.category).length?`<div style="font-size:.78rem;color:#dc2626;margin-top:.35rem"><i class="bi bi-exclamation-triangle"></i> No ${esc(t.category)} specialists available</div>`:""}
+          `:`
+            <div style="padding:.45rem .75rem;background:var(--paper);border:1px solid var(--line);border-radius:7px;font-size:.875rem;color:var(--ink)">
+              ${t.assigned_name?`<i class="bi bi-person-check" style="color:var(--accent);margin-right:.35rem"></i>${esc(t.assigned_name)}${staff.find(s=>s.id===t.assigned_to)?.specialization?` <span style="color:var(--ink3);font-size:.78rem">(${esc(staff.find(s=>s.id===t.assigned_to).specialization)})</span>`:""}` :`<span style="color:var(--ink3)"><i class="bi bi-person-dash" style="margin-right:.3rem"></i>Unassigned</span>`}
+            </div>
+          `}`:""}
+
+        ${r==="employee"?`<div style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem;flex-wrap:wrap">
+          ${t.status==="Resolved"||t.status==="Closed"?`<button class="btn btn-sm btn-outline" onclick="upd('${t.id}',{status:'Open'})"><i class="bi bi-arrow-counterclockwise"></i> Reopen</button>`:""}
+          ${t.status!=="Closed"?`<button class="btn btn-sm btn-outline" onclick="upd('${t.id}',{status:'Closed'})"><i class="bi bi-x-circle"></i> Close ticket</button>`:""}
+          ${`<button class="btn btn-sm btn-outline-danger" onclick="cancelTicket('${t.id}')"><i class="bi bi-trash"></i> Delete ticket</button>`}
+        </div>
+        ${t.status==="Open"?`<div style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--line)">
+          <label class="form-label" style="font-size:.78rem"><i class="bi bi-arrow-left-right" style="margin-right:.3rem"></i>Wrong category? Change it:</label>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <select id="cat-change" class="form-select" style="font-size:.8rem;padding:.3rem .6rem;width:auto">
+              ${SPECS.map(s=>`<option value="${s}" ${s===t.category?"selected":""}>${s}</option>`).join("")}
+            </select>
+            <button class="btn btn-sm btn-primary" onclick="changeCategory('${t.id}')"><i class="bi bi-check-lg"></i> Update</button>
+          </div>
+        </div>`:""}`:""}
+        ${!canWork&&!canAssign&&r!=="employee"?'<p style="font-size:.82rem;color:var(--ink3)">View only.</p>':""}
+      </div></div>
+
+      <div class="card"><div class="card-body">
+        <div class="section-title" style="margin-top:0"><i class="bi bi-paperclip" style="margin-right:.3rem"></i>Attachments</div>
+        ${d.attachments.length?d.attachments.map(attachHtml).join(""):'<p style="font-size:.82rem;color:var(--ink3)">No files attached.</p>'}
+        ${canUpload?`
+          <label style="display:flex;align-items:center;gap:.6rem;padding:.5rem .75rem;border:2px dashed var(--line);border-radius:8px;cursor:pointer;font-size:.82rem;color:var(--ink2);margin-top:.5rem">
+            <i class="bi bi-plus-circle" style="color:var(--accent)"></i> Add attachment
+            <input id="af" type="file" style="display:none" onchange="addFile('${t.id}')">
+          </label>`:""}
+      </div></div>
+    </div>
+  </div>`;
+
+  /* scroll chat to bottom */
+  const ca=$("#chat-area");if(ca)ca.scrollTop=ca.scrollHeight;
+  /* start live polling for this ticket */
+  _lastMsgIds=new Set(d.messages.map(m=>m.id));
+  _lastSig=ticketSig(d);
+  markTicketRead(id);
+  startChatPolling(id);
+}
+
+async function acceptTicket(id){
+  try{await api("/api/tickets/"+id,{method:"PATCH",body:{status:"In Progress"}});await vTicket(id);flash("Ticket accepted — status set to In Progress.",true)}
+  catch(e){flash(e.message)}
+}
+async function requestReassign(id){
+  const reason=prompt("Reason for requesting reassignment (optional):");
+  if(reason===null)return;
+  try{
+    /* Send an internal note + set status back to Open / unassign */
+    if(reason.trim())await api(`/api/tickets/${id}/messages`,{method:"POST",body:{body:"Reassignment requested: "+reason.trim(),internal:true}});
+    await api("/api/tickets/"+id,{method:"PATCH",body:{assigned_to:"",status:"Open"}});
+    await vTicket(id);flash("Reassignment request sent to administrator.",true);
+  }catch(e){flash(e.message)}
+}
+async function reassignTicket(id,assigneeId){
+  if(!assigneeId)return;
+  try{
+    await api("/api/tickets/"+id,{method:"PATCH",body:{assigned_to:assigneeId}});
+    toast("Ticket reassigned successfully.");
+    await vTicket(id);
+  }catch(e){flash(e.message)}
+}
+async function cancelTicket(id){if(!confirm("Delete this ticket? This cannot be undone."))return;try{await api("/api/tickets/"+id,{method:"DELETE"});location.hash="#/dashboard"}catch(e){flash(e.message)}}
+async function changeCategory(id){const sel=document.getElementById("cat-change");if(!sel)return;try{await api("/api/tickets/"+id,{method:"PATCH",body:{category_name:sel.value}});toast("Category updated.");await vTicket(id)}catch(e){flash(e.message)}}
+async function sendMsg(id){
+  const mb=$("#mb");
+  const b=(mb?.value||"").trim();
+  if(!b)return;
+  mb.value="";mb.disabled=true;
+  try{
+    await api(`/api/tickets/${id}/messages`,{method:"POST",body:{body:b,internal:false}});
+    // Immediately refresh chat instead of full page reload
+    await refreshChat(id);
+  }catch(e){flash(e.message);mb.value=b;}
+  finally{mb.disabled=false;mb.focus();}
+}
+async function upd(id,body){
+  stopPolling();
+  try{
+    await api("/api/tickets/"+id,{method:"PATCH",body});
+    await vTicket(id);
+  }catch(e){
+    await vTicket(id);
+    // Use flash only after vTicket re-renders the DOM
+    setTimeout(()=>flash(e.message),50);
+  }
+}
+
+function confirmResolve(id){
+  const ov=document.createElement("div");
+  ov.className="resolve-overlay";
+  ov.innerHTML=`
+    <div class="resolve-box">
+      <div style="width:64px;height:64px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem">
+        <i class="bi bi-check-circle-fill" style="font-size:2rem;color:#16a34a"></i>
+      </div>
+      <h2 style="font-size:1.25rem;font-weight:700;color:var(--ink);margin:0 0 .5rem">Mark as Resolved?</h2>
+      <p style="color:var(--ink2);font-size:.9rem;margin:0 0 1.75rem;line-height:1.6">
+        This will mark the ticket as <b>Resolved</b> and notify the employee.<br>Make sure the issue has been fully addressed before confirming.
+      </p>
+      <div style="display:flex;gap:.75rem;justify-content:center">
+        <button class="btn btn-outline" style="min-width:110px" onclick="this.closest('.resolve-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" style="min-width:140px;background:#16a34a" onclick="doResolve('${id}',this)">
+          <i class="bi bi-check-lg"></i> Yes, Resolve it
+        </button>
+      </div>
+    </div>`;
+  ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});
+  document.body.appendChild(ov);
+}
+
+async function doResolve(id,btn){
+  btn.disabled=true;
+  btn.innerHTML='<i class="bi bi-hourglass-split"></i> Resolving…';
+  btn.closest(".resolve-overlay").remove();
+  await upd(id,{status:"Resolved"});
+  toast("Ticket marked as Resolved ✓");
+}
+async function addFile(id){const f=$("#af").files[0];if(!f)return flash("Choose a file first");try{await upload(id,f);await vTicket(id)}catch(e){flash(e.message)}}
+
+/* ── Notifications ── */
+async function vNotifs(){
+  const n=await api("/api/notifications");
+  $("#view").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+    <div><div class="page-title">Notifications</div><div class="page-sub">${n.unread} unread</div></div>
+    <button class="btn btn-outline btn-sm" onclick="readAll()"><i class="bi bi-check-all"></i> Mark all read</button>
+  </div>`+
+  (n.items.length?`<div class="card"><div>`+n.items.map(i=>`
+    <div class="notif-item ${i.is_read?"":"unread"}" onclick="openNotif('${i.id}','${i.ticket_id}')">
+      <div class="notif-msg"><i class="bi bi-bell" style="margin-right:.4rem;color:var(--accent)"></i>${esc(i.message)}</div>
+      <div class="notif-time">${fmt(i.created_at)}</div>
+    </div>`).join("")+`</div></div>`
+  :`<div class="card"><div class="empty-state"><i class="bi bi-bell" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No notifications yet.</div></div>`);
+}
+async function openNotif(id,tid){try{await api("/api/notifications/read",{method:"POST",body:{id}})}catch(e){}location.hash="#/ticket/"+tid}
+async function readAll(){await api("/api/notifications/read",{method:"POST",body:{}});await vNotifs();badge()}
+
+/* ── Admin pages ── */
+async function vActivity(){
+  const ac=await api("/api/activity");
+  $("#view").innerHTML=`<div class="page-title mb-1">IT Support Activity</div><div class="page-sub mb-4">Latest actions by IT support staff.</div>`+actTable(ac);
+}
+async function vUsers(){
+  const us=await api("/api/users");
+  $("#view").innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.25rem">
+    <div><div class="page-title">Users &amp; Roles</div><div class="page-sub">Manage accounts and assign roles.</div></div>
+    <button class="btn btn-primary" onclick="saveAllUsers()"><i class="bi bi-check-lg"></i> Save Changes</button>
+  </div>
+  <div class="card mb-3" style="margin-top:1rem"><div class="card-body">
+    <div class="section-title" style="margin-top:0"><i class="bi bi-person-plus" style="margin-right:.3rem"></i>Create Account</div>
+    <form onsubmit="return mkUser(event)">
+      <div class="row g-2">
+        <div class="col-md-3" style="padding:.25rem"><input id="un" class="form-control" placeholder="Full name" required></div>
+        <div class="col-md-3" style="padding:.25rem"><input id="ue" type="email" class="form-control" placeholder="Email" required></div>
+        <div class="col-md-2" style="padding:.25rem"><input id="up" type="text" class="form-control" placeholder="Password" required></div>
+        <div class="col-md-2" style="padding:.25rem">
+          <select id="ur" class="form-select" onchange="document.getElementById('spec-wrap').style.display=this.value==='it_support'?'block':'none'">
+            ${Object.keys(ROLE).map(k=>`<option value="${k}">${ROLE[k]}</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-2" style="padding:.25rem"><button class="btn btn-primary w-100">Create</button></div>
+      </div>
+      <div id="spec-wrap" style="display:none;margin-top:.5rem">
+        <select id="us" class="form-select" style="max-width:220px">
+          ${SPECS.map(s=>`<option value="${s}">${s}</option>`).join("")}
+        </select>
+        <div class="form-text">Specialization for this IT support member.</div>
+      </div>
+      <div class="form-text">Password: 8+ characters with upper and lower case, a number and a symbol.</div>
+    </form>
+  </div></div>
+  <div class="tbl-wrap"><div style="overflow-x:auto"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Specialization</th><th>Active</th><th style="text-align:right">Delete</th></tr></thead>
+    <tbody>`+us.map(u=>{
+      const me=u.id===S.me.id;
+      const isIT=u.role==="it_support";
+      const uid=u.id;
+      return `<tr id="row-${uid}" data-uid="${uid}">
+        <td style="font-weight:500"><div style="display:flex;align-items:center;gap:.5rem">
+          <div class="user-avatar" style="width:28px;height:28px;font-size:.65rem">${initials(u.full_name)}</div>${esc(u.full_name)}
+        </div></td>
+        <td style="color:var(--ink2)">${esc(u.email)}</td>
+        <td>
+          <select id="role-${uid}" class="form-select" style="font-size:.8rem;padding:.25rem .5rem;width:auto" ${me?"disabled":""}
+            onchange="onRoleChange('${uid}')">
+            ${Object.keys(ROLE).map(k=>`<option value="${k}" ${k===u.role?"selected":""}>${ROLE[k]}</option>`).join("")}
+          </select>
+        </td>
+        <td id="spec-cell-${uid}">
+          ${isIT?`<select id="spec-${uid}" class="form-select" style="font-size:.8rem;padding:.25rem .5rem;width:auto">
+            <option value="">— None —</option>
+            ${SPECS.map(s=>`<option value="${s}" ${u.specialization===s?"selected":""}>${s}</option>`).join("")}
+          </select>`:`<span style="color:var(--ink3);font-size:.82rem">—</span>`}
+        </td>
+        <td><input id="active-${uid}" type="checkbox" style="width:1rem;height:1rem" ${u.is_active?"checked":""} ${me?"disabled":""}></td>
+        <td style="text-align:right">
+          <button class="btn btn-sm btn-outline-danger" ${me?"disabled":""} onclick="delUser('${uid}','${esc(u.full_name).replace(/'/g,"")}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`;
+    }).join("")+`</tbody></table></div></div>`;
+}
+
+function onRoleChange(uid){
+  const roleEl=document.getElementById("role-"+uid);
+  const specCell=document.getElementById("spec-cell-"+uid);
+  if(!roleEl||!specCell)return;
+  if(roleEl.value==="it_support"){
+    specCell.innerHTML=`<select id="spec-${uid}" class="form-select" style="font-size:.8rem;padding:.25rem .5rem;width:auto">
+      <option value="">— None —</option>
+      ${SPECS.map(s=>`<option value="${s}">${s}</option>`).join("")}
+    </select>`;
+  } else {
+    specCell.innerHTML=`<span style="color:var(--ink3);font-size:.82rem">—</span>`;
+  }
+}
+
+async function saveAllUsers(){
+  const rows=document.querySelectorAll("tr[data-uid]");
+  if(!rows.length){toast("No users to save.",false);return;}
+  let errors=0;
+  for(const row of rows){
+    const uid=row.dataset.uid;
+    if(uid===S.me.id)continue;
+    const roleEl=document.getElementById("role-"+uid);
+    const specEl=document.getElementById("spec-"+uid);
+    const activeEl=document.getElementById("active-"+uid);
+    if(!roleEl||!activeEl)continue;
+    const body={role:roleEl.value,is_active:activeEl.checked};
+    if(specEl)body.specialization=specEl.value;
+    try{await api("/api/users/"+uid,{method:"PATCH",body})}
+    catch(e){errors++;toast(e.message,false)}
+  }
+  if(!errors){
+    toast("Changes saved successfully ✓");
+    await vUsers();
+  }
+}
+
+async function mkUser(e){e.preventDefault();const role=$("#ur").value;const spec=role==="it_support"&&$("#us")?$("#us").value:"";try{const r=await api("/api/users",{method:"POST",body:{full_name:$("#un").value,email:$("#ue").value,password:$("#up").value,role,specialization:spec}});await vUsers();flash(r.note||"Account created",true)}catch(x){flash(x.message)}return false}
+async function delUser(id,name){if(!confirm("Delete the account of "+name+"?\nThis cannot be undone."))return;try{await api("/api/users/"+id,{method:"DELETE"});await vUsers();flash("Account deleted",true)}catch(e){await vUsers();flash(e.message)}}
+async function setUser(id,b){try{await api("/api/users/"+id,{method:"PATCH",body:b});await vUsers();flash("Saved",true)}catch(e){await vUsers();flash(e.message)}}
+sessionStorage.getItem("at")?start():showAuth();
+</script>
+</body>
+</html>

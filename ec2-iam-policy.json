@@ -1,0 +1,6 @@
+{"Version":"2012-10-17","Statement":[
+ {"Effect":"Allow","Action":["s3:PutObject","s3:GetObject","s3:DeleteObject"],
+  "Resource":"arn:aws:s3:::YOUR-FILES-BUCKET/*"},
+ {"Effect":"Allow","Action":["cognito-idp:AdminCreateUser","cognito-idp:AdminSetUserPassword","cognito-idp:AdminDeleteUser","cognito-idp:AdminGetUser"],
+  "Resource":"arn:aws:cognito-idp:ap-southeast-1:YOUR-ACCOUNT-ID:userpool/YOUR-USER-POOL-ID"}
+]}
